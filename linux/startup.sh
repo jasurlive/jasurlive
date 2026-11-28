@@ -13,6 +13,6 @@ sleep "$DELAY"
 
 hyprctl dispatch 'hl.dsp.exec_cmd("firefox", { workspace = "2 silent" })' >/dev/null
 
-sleep "$DELAY"
+#sleep "$DELAY"
 
-hyprctl dispatch 'hl.dsp.exec_cmd("code", { workspace = "3 silent" })' >/dev/null
+#hyprctl dispatch 'hl.dsp.exec_cmd("code", { workspace = "3 silent" })' >/dev/null

@@ -1,0 +1,44 @@
+kitty terminal shortcuts:
+Clear entire command: Ctrl + A, then Ctrl + K.
+Jump to the end: Ctrl + E.
+Jump to the beginning: Ctrl + A.
+Quickly navigate words: Alt + B / Alt + F
+
+
+nano shortcuts:
+Alt + A    Select
+Alt + 6    Copy
+Ctrl + U   Paste
+Ctrl + K   Cut
+
+unrar x movie.part1.rar /path/to/folder/
+
+unzip file.zip -d foldername
+
+zip -r backup.zip my_folder
+
+check the zip
+unzip -l backup.zip
+
+sudo pacman -Sc     # removes uninstalled packages and old versions, keeps the installed ones
+sudo pacman -Scc    # removes everything in the cache
+
+scp ~/Videos/*.mp4 jasur@10.122.206.112:"C:/Users/jasur/Videos/"
+
+scp jasur@10.122.206.112:~/Videos/*.mp4 ~/Videos/
+
+shutdown /r /t 0 #restart windows via ssh
+
+systemctl --user list-unit-files --state=enabled #see startups
+
+d  rwx  r-x  r-x
+│   │    │    └── Others: read + enter
+│   │    └─────── Group: read + enter
+│   └──────────── Owner: read + write + enter
+└──────────────── d = directory
+
+copy *       # Queue files for copying
+cpaste       # Copy them here in the destination directory
+
+grab *       # Queue files for moving
+gpaste       # Move them here in the destination directory
