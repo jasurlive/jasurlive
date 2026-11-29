@@ -209,6 +209,10 @@ usb() {
     cd "$mountpoint"
 }
 
+hx() { helix "${@:-.}"; }
+
+fr() { firefox "${@:-.}"; }
+
 bind '"\e1":"sudo airmon-ng start wlp1s0; sudo airodump-ng wlp1s0mon"'
 bind '"\e2":"sudo airodump-ng -d BSSID -w FILE  -c CH wlp1s0mon"'
 bind '"\e3":"sudo aireplay-ng -0 10 -a BSSID -c STATION wlp1s0mon"'
@@ -219,7 +223,7 @@ bind '"\e7":"hashcat -m 22000 -a 3 -w 3 name.hc22000 ?d?d?d?d?d?d?d?d"'
 bind '"\e9":"sudo airmon-ng stop wlp1s0mon"'
 
 alias fm='xdg-open .' #uses whatever is the default filemanager, opens current path in fm
-alias fr='firefox &'
+#alias fr='firefox &'
 alias tg='Telegram &'
 alias hs='history'
 alias edithypr='nano ~/.config/hypr/hyprland.lua'
@@ -237,5 +241,3 @@ alias display='nwg-displays'
 
 alias airon='sudo airmon-ng start wlp1s0'
 alias airoff='sudo airmon-ng stop wlp1s0mon'
-
-
