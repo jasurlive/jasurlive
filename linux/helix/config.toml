@@ -61,6 +61,8 @@ C-home = "goto_file_start"
 C-end = "goto_last_line"
 C-left = "move_prev_word_start"
 C-right = "move_next_word_end"
+C-up = ["goto_prev_paragraph", "collapse_selection"]    # jump to previous block, like nano
+C-down = ["goto_next_paragraph", "collapse_selection"]  # jump to next block
 
 # --- Indent ---
 tab = "indent"
@@ -89,6 +91,8 @@ del = "delete_selection"
 "C-/" = "toggle_comments"
 tab = "indent"
 S-tab = "unindent"
+C-up = "goto_prev_paragraph"      # extend selection to previous block
+C-down = "goto_next_paragraph"    # extend selection to next block
 
 # ─────────────────────────────────────────────
 # INSERT mode (typing)
@@ -104,6 +108,10 @@ C-z = ["normal_mode", "undo"]           # undo (leaves you in Normal mode)
 C-ret = ["normal_mode", "open_below"]   # Ctrl+Enter: new line below
 C-f = ["normal_mode", "search"]
 "C-/" = "toggle_comments"
+
+# Ctrl + up/down while typing: jump by block, stay in Insert mode
+C-up = ["normal_mode", "goto_prev_paragraph", "collapse_selection", "insert_mode"]
+C-down = ["normal_mode", "goto_next_paragraph", "collapse_selection", "insert_mode"]
 
 # Shift + arrows while typing: switch to Normal mode with a selection.
 # Then: Backspace = delete, Ctrl+C = copy, c = replace with new text.
