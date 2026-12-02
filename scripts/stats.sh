@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Minimal GitHub stats cards (terminal style) - GitHub REST API, curl + jq only
+# Minimal GitHub stats cards (terminal style) - GitHub REST API, curl + jq only, no token needed
 set -euo pipefail
 
 USER="${GH_USER:-jasurlive}"
+DAYS=90      # language window
+HALF_LIFE=14 # days; a commit's weight halves every HALF_LIFE days
 
 api() {
   curl -fsS -H "User-Agent: stats-card" -H "Accept: application/vnd.github+json" \
@@ -28,10 +30,22 @@ values=(
   "$(count "issues?q=author:$USER+type:issue")"
 )
 
-# top 6 languages by repo count, ties -> most recently pushed first ("count<TAB>language")
-mapfile -t langs < <(jq -r 'map(select(.language)) | group_by(.language)
-  | map([length, .[0].language, (map(.pushed_at) | max)])
-  | sort_by(.[2]) | reverse | sort_by(-.[0]) | .[:6][] | .[:2] | @tsv' <<<"$repos")
+# commits in the window, newest first (max 3 pages: stays under the 10/min search limit)
+commits="[]"
+since=$(date -ud "$DAYS days ago" +%F)
+for ((page = 1; page <= 3; page++)); do
+  batch=$(api "/search/commits?q=author:$USER+author-date:>$since&sort=author-date&per_page=100&page=$page")
+  commits=$(jq -s '.[0] + [.[1].items[] | {repo: .repository.full_name, day: .commit.author.date[:10]}]' <<<"$commits $batch")
+  (($(jq '.items | length' <<<"$batch") < 100)) && break
+done
+
+# top 6 languages as % of decayed commit weight; no commits -> % of repos ("percent<TAB>language")
+mapfile -t langs < <(jq -r --argjson c "$commits" --argjson h "$HALF_LIFE" '
+  (map({(.full_name): .language}) | add) as $lang
+  | ([$c[] | {l: $lang[.repo], w: pow(0.5; (now - (.day + "T00:00:00Z" | fromdateiso8601)) / 86400 / $h)} | select(.l)]
+    | select(length > 0)) // map({l: .language, w: 1} | select(.l))
+  | group_by(.l) | map([(map(.w) | add), .[0].l]) | (map(.[0]) | add) as $t
+  | sort_by(-.[0]) | .[:6][] | [(.[0] * 100 / $t | round), .[1]] | select(.[0] > 0) | @tsv' <<<"$repos")
 
 # ---------- style ----------
 BG="#0d1117" BORDER="#30363d" TEXT="#c9d1d9" MUTED="#8b949e" PROMPT="#3fb950"
@@ -46,10 +60,10 @@ declare -A LANG_COLORS=(
   [Dockerfile]="#384d54" [Astro]="#ff5a03" [Solidity]="#AA6746"
 )
 
-# shared size: both cards grow to fit the longer one
+# shared size: both cards grow to fit the longer one (langs = bar + legend)
 W=300
 line_y() { echo $((64 + $1 * 22)); }
-rows=$((${#labels[@]} > ${#langs[@]} ? ${#labels[@]} : ${#langs[@]}))
+rows=$((${#labels[@]} > ${#langs[@]} + 1 ? ${#labels[@]} : ${#langs[@]} + 1))
 H=$((60 + rows * 22))
 
 card() { # $1 = command name, $2 = body
@@ -70,16 +84,18 @@ for i in "${!labels[@]}"; do
   stats_body+="<text x=\"20\" y=\"$y\" fill=\"$MUTED\">${labels[i]}</text><text x=\"280\" y=\"$y\" fill=\"$TEXT\" text-anchor=\"end\">$(commas "${values[i]}")</text>"$'\n'
 done
 
-# language list + one bar per language, scaled to the largest
-langs_body=""
-max=${langs[0]%%$'\t'*}
+# stacked bar (grey remainder = other languages) + legend
+bar="" legend="" x=20 by=$(($(line_y 0) - 9))
 for i in "${!langs[@]}"; do
   n=${langs[i]%%$'\t'*} lang=${langs[i]#*$'\t'}
-  y=$(line_y "$i") color=${LANG_COLORS[$lang]:-$MUTED}
-  bar=$((n * 100 / max > 4 ? n * 100 / max : 4))
-  langs_body+="<circle cx=\"25\" cy=\"$((y - 4))\" r=\"5\" fill=\"$color\"/><text x=\"40\" y=\"$y\" fill=\"$TEXT\">$(esc "$lang")</text>"$'\n'
-  langs_body+="<rect x=\"180\" y=\"$((y - 9))\" width=\"$bar\" height=\"10\" rx=\"5\" fill=\"$color\"/>"$'\n'
+  y=$(line_y $((i + 1))) color=${LANG_COLORS[$lang]:-$MUTED} w=$((n * 260 / 100))
+  bar+="<rect x=\"$x\" y=\"$by\" width=\"$w\" height=\"10\" fill=\"$color\"/>"
+  legend+="<circle cx=\"25\" cy=\"$((y - 4))\" r=\"5\" fill=\"$color\"/><text x=\"40\" y=\"$y\" fill=\"$TEXT\">$(esc "$lang")</text><text x=\"280\" y=\"$y\" fill=\"$MUTED\" text-anchor=\"end\">$n%</text>"$'\n'
+  x=$((x + w))
 done
+langs_body="<clipPath id=\"bar\"><rect x=\"20\" y=\"$by\" width=\"260\" height=\"10\" rx=\"5\"/></clipPath>
+<g clip-path=\"url(#bar)\"><rect x=\"20\" y=\"$by\" width=\"260\" height=\"10\" fill=\"$BORDER\"/>$bar</g>
+${legend%$'\n'}"
 
 # ---------- typing banner (CSS only, plays once) ----------
 CODE='console.log("the secret to success: start, then give up, then blame the universe");'
@@ -107,7 +123,7 @@ EOF
 # ---------- write ----------
 mkdir -p stats
 card stats "${stats_body%$'\n'}" >stats/stats.svg
-card langs "${langs_body%$'\n'}" >stats/langs.svg
+card langs "$langs_body" >stats/langs.svg
 echo "$typing" >stats/typing.svg
 paste <(printf '%s\n' "${labels[@]}") <(printf '%s\n' "${values[@]}")
-printf '%s\n' "${langs[@]#*$'\t'}"
+printf '%s\n' "${langs[@]}"
