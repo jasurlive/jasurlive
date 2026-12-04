@@ -258,3 +258,45 @@ alias display='nwg-displays'
 
 alias airon='sudo airmon-ng start wlp1s0'
 alias airoff='sudo airmon-ng stop wlp1s0mon'
+
+# zp <items...>  → zip files/folders
+#   one item:   zp my_folder      → my_folder.zip
+#   many items: zp *              → firstname+3dirs+2files.zip
+zp() {
+    (($#)) || { echo "Usage: zp <file|folder> [...]   (e.g. zp *)"; return 1; }
+    local f name out n=1 dirs=0 files=0
+    for f in "$@"; do [[ -e "$f" ]] || { echo "✗ Not found: $f"; return 1; }; done
+    for f in "${@:2}"; do
+        if [[ -d "$f" ]]; then dirs=$((dirs + 1)); else files=$((files + 1)); fi
+    done
+    name=$(basename -- "$(realpath -- "$1")")
+    [[ -f "$1" && "$name" == ?*.* ]] && name="${name%.*}"   # report.pdf → report
+    ((dirs))  && name+="+${dirs}dir$( ((dirs > 1)) && echo s)"
+    ((files)) && name+="+${files}file$( ((files > 1)) && echo s)"
+    out="$name.zip"
+    while [[ -e "$out" ]]; do out="$name-$((n++)).zip"; done
+    command zip -rq "$out" -- "$@" && echo "✓ $out ($(du -h -- "$out" | cut -f1))"
+}
+
+# uz <archive> [...]  → extract into a folder named after the archive
+#   backup.zip → backup/   (no double folder if the zip already has one top folder)
+uz() {
+    (($#)) || { echo "Usage: uz <archive.zip> [...]"; return 1; }
+    local a base dest tmp only n
+    for a in "$@"; do
+        [[ -f "$a" ]] || { echo "✗ Not found: $a"; continue; }
+        base="${a##*/}"; base="${base%.*}"; base="${base%.tar}"
+        dest="$base"; n=1
+        while [[ -e "$dest" ]]; do dest="$base-$((n++))"; done
+        tmp=".uz.$$.$RANDOM"; mkdir -- "$tmp" || return 1
+        if [[ "$a" == *.zip ]]; then command unzip -q "$a" -d "$tmp"; else bsdtar -xf "$a" -C "$tmp"; fi \
+            || { rm -rf -- "$tmp"; echo "✗ Failed: $a"; continue; }
+        if [[ $(find "$tmp" -mindepth 1 -maxdepth 1 -printf x) == x ]] \
+            && only=$(find "$tmp" -mindepth 1 -maxdepth 1) && [[ -d "$only" ]]; then
+            mv -- "$only" "$dest" && rmdir -- "$tmp"
+        else
+            mv -- "$tmp" "$dest"
+        fi
+        echo "✓ $a → $dest/"
+    done
+}
