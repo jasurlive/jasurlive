@@ -12,7 +12,55 @@ HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend
 PROMPT_COMMAND='history -a; history -n'
 
-export LS_COLORS='di=38;5;187:ln=36:ex=32:fi=0:*.js=38;5;220:*.jsx=38;5;220:*.ts=38;5;220:*.tsx=38;5;220:*.mjs=38;5;220:*.py=38;5;39:*.sh=38;5;114:*.c=38;5;81:*.cpp=38;5;81:*.h=38;5;81:*.rs=38;5;208:*.go=38;5;81:*.java=38;5;208:*.php=38;5;141:*.rb=38;5;204:*.lua=38;5;39:*.html=38;5;208:*.css=38;5;213:*.scss=38;5;213:*.json=38;5;114:*.yaml=38;5;114:*.yml=38;5;114:*.toml=38;5;114:*.xml=38;5;114:*.ini=38;5;114:*.conf=38;5;114:*.env=38;5;114:*.md=38;5;114:*.mdx=38;5;114:*.txt=38;5;250:*.log=38;5;244:*.csv=38;5;150:*.sql=38;5;39:*.pdf=38;5;203:*.docx=38;5;203:*.xlsx=38;5;82:*.pptx=38;5;208:*.png=38;5;213:*.jpg=38;5;213:*.jpeg=38;5;213:*.gif=38;5;213:*.webp=38;5;213:*.svg=38;5;213:*.mp3=38;5;141:*.wav=38;5;141:*.flac=38;5;141:*.mp4=38;5;205:*.mkv=38;5;205:*.avi=38;5;205:*.webm=38;5;205:*.zip=38;5;208:*.tar=38;5;208:*.gz=38;5;208:*.xz=38;5;208:*.zst=38;5;208:*.7z=38;5;208:*.rar=38;5;208:*.iso=38;5;208:*.db=38;5;39:*.sqlite=38;5;39:*.lock=38;5;244:*.bak=38;5;244:*.tmp=38;5;244:*.patch=38;5;150:*.diff=38;5;150'
+# ex=00: executables keep their extension color (an executable .sh stays Shell green)
+LS_COLORS='di=38;5;187:ln=36:ex=00:fi=0'
+# code files: GitHub's language colors (github/linguist) as 24-bit color;
+# colors too dark for a dark terminal are lightened (GitHub's original in the comment)
+_lsc() { # $1 = hex color, rest = extensions
+    local h=$1 e; shift
+    for e; do LS_COLORS+=":*.$e=38;2;$((16#${h:0:2}));$((16#${h:2:2}));$((16#${h:4:2}))"; done
+}
+_lsc 89e051 sh bash zsh                 # Shell
+_lsc f1e05a js jsx mjs cjs              # JavaScript
+_lsc 528ecf ts tsx mts cts              # TypeScript        (3178c6)
+_lsc 6191b9 py pyw                      # Python            (3572A5)
+_lsc dd681f ipynb                       # Jupyter Notebook  (DA5B0B)
+_lsc 8b8b8b c h                         # C                 (555555)
+_lsc f34b7d cpp cc cxx hpp hh           # C++
+_lsc 459e33 cs                          # C#                (178600)
+_lsc dea584 rs                          # Rust
+_lsc 00ADD8 go                          # Go
+_lsc b88030 java                        # Java              (b07219)
+_lsc A97BFF kt kts                      # Kotlin
+_lsc F05138 swift                       # Swift
+_lsc 00B4AB dart                        # Dart
+_lsc 808ab3 php                         # PHP               (4F5D95)
+_lsc b28181 rb                          # Ruby              (701516)
+_lsc 8585c2 lua                         # Lua               (000080)
+_lsc 198CE7 r                           # R
+_lsc e66140 html htm                    # HTML              (e34c26)
+_lsc 9d7cbe css                         # CSS               (663399)
+_lsc cd689a scss                        # SCSS              (c6538c)
+_lsc 41b883 vue                         # Vue
+_lsc ff3e00 svelte                      # Svelte
+_lsc ff5a03 astro                       # Astro
+_lsc b67c60 sol                         # Solidity          (AA6746)
+_lsc 8b8b8b json                        # JSON              (292929)
+_lsc dd666a yaml yml                    # YAML              (cb171e)
+_lsc ba7b64 toml                        # TOML              (9c4221)
+_lsc 4c90c5 xml                         # XML               (0060ac)
+_lsc d1dbe0 ini conf                    # INI
+_lsc e5d559 env                         # Dotenv
+_lsc 6b8cc7 md                          # Markdown          (083fa1)
+_lsc fcb32c mdx                         # MDX
+_lsc e38c00 sql                         # SQL
+_lsc 5c9776 csv                         # CSV               (237346)
+_lsc 88dddd patch diff                  # Diff
+_lsc ff9900 svg                         # SVG
+unset -f _lsc
+# everything else (documents, media, archives): unchanged
+LS_COLORS+=':*.txt=38;5;250:*.log=38;5;244:*.pdf=38;5;203:*.docx=38;5;203:*.xlsx=38;5;82:*.pptx=38;5;208:*.png=38;5;213:*.jpg=38;5;213:*.jpeg=38;5;213:*.gif=38;5;213:*.webp=38;5;213:*.mp3=38;5;141:*.wav=38;5;141:*.flac=38;5;141:*.mp4=38;5;205:*.mkv=38;5;205:*.avi=38;5;205:*.webm=38;5;205:*.zip=38;5;208:*.tar=38;5;208:*.gz=38;5;208:*.xz=38;5;208:*.zst=38;5;208:*.7z=38;5;208:*.rar=38;5;208:*.iso=38;5;208:*.db=38;5;39:*.sqlite=38;5;39:*.lock=38;5;244:*.bak=38;5;244:*.tmp=38;5;244'
+export LS_COLORS
 
 bind '"\e[A": history-search-backward'
 bind '"\e[B": history-search-forward'
