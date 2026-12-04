@@ -181,6 +181,15 @@ gpr() {
     gh pr create && gh pr merge --merge --delete-branch
 }
 
+# git pull every repo in the current dir
+gpull() {
+    local d
+    for d in . */; do
+        [[ -d "$d/.git" ]] || continue
+        echo "${d%/}: $(git -C "$d" pull --ff-only -q &>/dev/null && echo ok || echo failed)"
+    done
+}
+
 usb() {
     local mountpoint="/mnt/usb"
 
