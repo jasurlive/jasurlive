@@ -1,5 +1,5 @@
 #
-# jasur's ~/.bashrc
+# jasur's ~/.bashrc v2.0
 #
 
 # If not running interactively, don't do anything
@@ -10,8 +10,8 @@
 export PATH="$HOME/.local/bin:$PATH"
 
 # clean history: no dupes, no leading-space cmds, drop typo'd commands
-HISTSIZE=100000
-HISTFILESIZE=100000
+HISTSIZE=10000
+HISTFILESIZE=10000
 HISTCONTROL=ignoreboth:erasedups
 HISTIGNORE='ls:l:la:cd:hs:clear:exit:pwd'
 shopt -s histappend cmdhist
