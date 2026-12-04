@@ -12,7 +12,7 @@ HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend
 PROMPT_COMMAND='history -a; history -n'
 
-export LS_COLORS='di=1;34:ln=1;36:ex=1;32:fi=0:*.js=38;5;220:*.jsx=38;5;220:*.ts=38;5;220:*.tsx=38;5;220:*.mjs=38;5;220:*.py=38;5;39:*.sh=38;5;114:*.c=38;5;81:*.cpp=38;5;81:*.h=38;5;81:*.rs=38;5;208:*.go=38;5;81:*.java=38;5;208:*.php=38;5;141:*.rb=38;5;204:*.lua=38;5;39:*.html=38;5;208:*.css=38;5;213:*.scss=38;5;213:*.json=38;5;114:*.yaml=38;5;114:*.yml=38;5;114:*.toml=38;5;114:*.xml=38;5;114:*.ini=38;5;114:*.conf=38;5;114:*.env=38;5;114:*.md=38;5;114:*.mdx=38;5;114:*.txt=38;5;250:*.log=38;5;244:*.csv=38;5;150:*.sql=38;5;39:*.pdf=38;5;203:*.docx=38;5;203:*.xlsx=38;5;82:*.pptx=38;5;208:*.png=38;5;213:*.jpg=38;5;213:*.jpeg=38;5;213:*.gif=38;5;213:*.webp=38;5;213:*.svg=38;5;213:*.mp3=38;5;141:*.wav=38;5;141:*.flac=38;5;141:*.mp4=38;5;205:*.mkv=38;5;205:*.avi=38;5;205:*.webm=38;5;205:*.zip=38;5;208:*.tar=38;5;208:*.gz=38;5;208:*.xz=38;5;208:*.zst=38;5;208:*.7z=38;5;208:*.rar=38;5;208:*.iso=38;5;208:*.db=38;5;39:*.sqlite=38;5;39:*.lock=38;5;244:*.bak=38;5;244:*.tmp=38;5;244:*.patch=38;5;150:*.diff=38;5;150'
+export LS_COLORS='di=38;5;187:ln=36:ex=32:fi=0:*.js=38;5;220:*.jsx=38;5;220:*.ts=38;5;220:*.tsx=38;5;220:*.mjs=38;5;220:*.py=38;5;39:*.sh=38;5;114:*.c=38;5;81:*.cpp=38;5;81:*.h=38;5;81:*.rs=38;5;208:*.go=38;5;81:*.java=38;5;208:*.php=38;5;141:*.rb=38;5;204:*.lua=38;5;39:*.html=38;5;208:*.css=38;5;213:*.scss=38;5;213:*.json=38;5;114:*.yaml=38;5;114:*.yml=38;5;114:*.toml=38;5;114:*.xml=38;5;114:*.ini=38;5;114:*.conf=38;5;114:*.env=38;5;114:*.md=38;5;114:*.mdx=38;5;114:*.txt=38;5;250:*.log=38;5;244:*.csv=38;5;150:*.sql=38;5;39:*.pdf=38;5;203:*.docx=38;5;203:*.xlsx=38;5;82:*.pptx=38;5;208:*.png=38;5;213:*.jpg=38;5;213:*.jpeg=38;5;213:*.gif=38;5;213:*.webp=38;5;213:*.svg=38;5;213:*.mp3=38;5;141:*.wav=38;5;141:*.flac=38;5;141:*.mp4=38;5;205:*.mkv=38;5;205:*.avi=38;5;205:*.webm=38;5;205:*.zip=38;5;208:*.tar=38;5;208:*.gz=38;5;208:*.xz=38;5;208:*.zst=38;5;208:*.7z=38;5;208:*.rar=38;5;208:*.iso=38;5;208:*.db=38;5;39:*.sqlite=38;5;39:*.lock=38;5;244:*.bak=38;5;244:*.tmp=38;5;244:*.patch=38;5;150:*.diff=38;5;150'
 
 bind '"\e[A": history-search-backward'
 bind '"\e[B": history-search-forward'
@@ -25,7 +25,7 @@ git_branch() {
     [[ -n "$branch" ]] && printf "(%s)" "$branch"
 }
 
-PS1='\[\e[38;5;117m\]\u@\h \[\e[38;5;110m\]\w\[\e[38;5;46m\]$(git_branch)\[\e[38;5;117m\]❯ \[\e[0m\]'
+PS1='\[\e[38;2;150;210;240m\]\u@\h \[\e[38;5;110m\]\w\[\e[38;5;108m\]$(git_branch)\[\e[38;5;117m\]❯ \[\e[0m\]'
 
 eval "$(zoxide init bash)"
 
@@ -241,9 +241,17 @@ alias shut='sudo shutdown now'
 alias reboot='sudo reboot now'
 alias copytoacer='scp ~/Videos/*.mp4 jasur@192.168.47.112:"C:/Users/jasur/Videos/"'
 
-alias l='ls -lh --color=auto'
-alias ls='command ls --color=auto'
-alias la='command ls -A --color=auto'
+# ls with folders as name/ (slash in the same color as the name)
+_ls() {
+    if [[ -t 1 ]]; then
+        command ls -Cp --color=always -w "${COLUMNS:-80}" "$@" | sed 's/\x1b\[0m\//\/\x1b[0m/g'
+    else
+        command ls -p "$@"
+    fi
+}
+alias ls='_ls'
+alias l='_ls -lh'
+alias la='_ls -A'
 
 alias memory='df -h'
 alias display='nwg-displays'
