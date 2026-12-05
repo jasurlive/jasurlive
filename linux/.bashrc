@@ -291,6 +291,20 @@ uz() {
     done
 }
 
+killports() {
+    local pid
+
+    while read -r pid; do
+        [[ -n "$pid" ]] || continue
+        if [[ "$(ps -o uid= -p "$pid" 2>/dev/null | tr -d ' ')" == "$UID" ]]; then
+            echo "Killing PID $pid"
+            kill "$pid"
+        fi
+    done < <(ss -ltnpH | grep -oP 'pid=\K[0-9]+' | sort -u)
+
+    echo "Done."
+}
+
 # ─── Aliases ──────────────────────────────────────────────────────────
 
 alias grep='grep --color=auto'
