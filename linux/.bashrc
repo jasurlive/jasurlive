@@ -1,6 +1,9 @@
 #
-# jasur's ~/.bashrc v2.0
+# jasur's ~/.bashrc v2.2
 #
+
+# Setup: ~/.bashrc on a new machine, create a symlink or just copy it
+# ln -sf ~/www/jasurlive/linux/.bashrc ~/.bashrc
 
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
@@ -447,6 +450,11 @@ killports() {
     echo "Done."
 }
 
+copytossh() {
+    local h
+    read -rp "user@ip: " h && scp ~/temp/*.mp4 "$h":"C:/Users/jasur/Videos/"
+}
+
 # ─── Aliases ──────────────────────────────────────────────────────────
 
 alias grep='grep --color=auto'
@@ -464,7 +472,6 @@ alias shut='sudo shutdown now'
 alias reboot='sudo reboot now'
 alias airon='sudo airmon-ng start wlp1s0'
 alias airoff='sudo airmon-ng stop wlp1s0mon'
-alias copytoacer='scp ~/Videos/*.mp4 jasur@192.168.47.112:"C:/Users/jasur/Videos/"'
 
 # ─── Shortcuts (key bindings) ─────────────────────────────────────────
 
