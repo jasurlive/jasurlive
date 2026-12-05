@@ -199,26 +199,168 @@ scannetw() {
     done
 }
 
+# usb — list, mount, unmount and format USB drives
+#
+#   usb                                  list block devices (find your USB, e.g. sda1)
+#   usb mount sda1                       mount /dev/sda1 at /mnt/usb-sda1 and cd into it
+#   usb sda1                             same as "usb mount sda1" (short form)
+#   usb unmount sda1                     unmount /dev/sda1 wherever it is mounted
+#   usb unmount                          unmount ALL USBs mounted with this function
+#
+# Each stick gets its own folder (/mnt/usb-sda1, /mnt/usb-sdb1, ...), so you
+# can have several plugged in at once. FAT32/NTFS sticks are mounted as your
+# user, so you can copy files to them without sudo.
+#   usb format --fat32 sda1              format /dev/sda1 as FAT32 (label "USB")
+#   usb format --ntfs sda1               format /dev/sda1 as NTFS  (label "USB")
+#   usb format --fat32 sda1 MYSTICK      format with a custom label
+#   usb format --fat32 sdb               WHOLE stick: wipe all partitions (e.g. an
+#                                        old Arch/Windows ISO), make one partition
+#                                        sdb1 using all the space, format it
+#
+# Formatting ERASES everything on the partition. It only works on USB devices
+# and asks you to type "yes" first. Needs: dosfstools (FAT32), ntfsprogs (NTFS)
+#   sudo pacman -S dosfstools ntfsprogs
 usb() {
     local mountpoint="/mnt/usb"
-    if [[ "$1" == "unmount" ]]; then
-        cd ~
-        sudo umount "$mountpoint" && echo "USB unmounted."
-        return
-    fi
-    if [[ -z "$1" ]]; then
+    local cmd="$1"
+
+    case "$cmd" in
+    "")
         lsblk -o NAME,TRAN,LABEL,SIZE,FSTYPE,MOUNTPOINTS
-        return
-    fi
-    local dev="/dev/$1"
-    if [[ ! -b "$dev" ]]; then
-        echo "Device not found: $dev"
-        return 1
-    fi
-    sudo mkdir -p "$mountpoint"
-    sudo mount "$dev" "$mountpoint" || return 1
-    echo "Mounted at: $mountpoint"
-    cd "$mountpoint"
+        ;;
+
+    unmount | umount)
+        # leave the mount dir first, otherwise umount says "target is busy"
+        [[ "$PWD" == "$mountpoint"* ]] && cd ~
+        local t
+        if [[ -n "$2" ]]; then
+            t=$(findmnt -rno TARGET "/dev/$2" | head -n1)
+            sudo umount "/dev/$2" || return 1
+            echo "USB /dev/$2 unmounted."
+            # remove the empty /mnt/usb-sda1 folder
+            [[ "$t" == "$mountpoint"* ]] && sudo rmdir "$t" 2>/dev/null
+        else
+            # no device given: unmount every USB mounted by this function
+            local any=""
+            while read -r t; do
+                sudo umount "$t" && echo "Unmounted: $t" && any=1
+            done < <(findmnt -rno TARGET | grep -E "^$mountpoint(-|$)" | tac)
+            [[ -n "$any" ]] || echo "No USB mounted."
+            sudo rmdir "$mountpoint"-* 2>/dev/null
+        fi
+        ;;
+
+    format)
+        local fs="" name="" label="USB"
+        shift
+        # options and device can be in any order: usb format sda1 --ntfs
+        while (($#)); do
+            case "$1" in
+            --fat32 | --fat | --vfat) fs="fat32" ;;
+            --ntfs | --nfts) fs="ntfs" ;;
+            -*) echo "Unknown option: $1"; return 1 ;;
+            *) if [[ -z "$name" ]]; then name="$1"; else label="$1"; fi ;;
+            esac
+            shift
+        done
+        if [[ -z "$fs" || -z "$name" ]]; then
+            echo "Usage: usb format --fat32|--ntfs <device> [label]   (e.g. usb format --fat32 sda1)"
+            return 1
+        fi
+
+        local dev="/dev/$name"
+        [[ -b "$dev" ]] || { echo "Device not found: $dev"; return 1; }
+
+        # safety: only allow devices connected over USB (never your internal disk)
+        local parent tran
+        parent=$(lsblk -no PKNAME "$dev" | head -n1)
+        tran=$(lsblk -ndo TRAN "/dev/${parent:-$name}")
+        if [[ "$tran" != "usb" ]]; then
+            echo "✗ $dev is not a USB device (transport: ${tran:-unknown}). Refusing to format."
+            return 1
+        fi
+
+        # check the formatting tool is installed
+        local tool pkg
+        if [[ "$fs" == "fat32" ]]; then tool="mkfs.fat" pkg="dosfstools"; else tool="mkfs.ntfs" pkg="ntfsprogs"; fi
+        if ! command -v "$tool" &>/dev/null; then
+            echo "✗ $tool not found. Install it: sudo pacman -S $pkg"
+            return 1
+        fi
+
+        lsblk -o NAME,TRAN,LABEL,SIZE,FSTYPE,MOUNTPOINTS "$dev"
+        echo
+        local ans
+        read -rp "ERASE ALL DATA on $dev and format as ${fs^^} (label: $label)? Type 'yes': " ans
+        [[ "$ans" == "yes" ]] || { echo "Cancelled."; return 1; }
+
+        # unmount it (and any of its partitions) if mounted anywhere
+        [[ "$PWD" == "$mountpoint"* ]] && cd ~
+        local p mp
+        while read -r p mp; do
+            [[ -n "$mp" ]] && { sudo umount "$p" || return 1; }
+        done < <(lsblk -lnpo NAME,MOUNTPOINT "$dev")
+
+        # whole disk (e.g. sdb): wipe old partitions/ISO, make one new partition
+        # that fills the stick, then format that partition (e.g. sdb1)
+        if [[ "$(lsblk -ndo TYPE "$dev")" == "disk" ]]; then
+            command -v parted &>/dev/null || { echo "✗ parted not found: sudo pacman -S parted"; return 1; }
+            echo "Wiping $dev and creating a single partition..."
+            sudo wipefs -a "$dev"?* &>/dev/null
+            sudo wipefs -a "$dev" >/dev/null || return 1
+            sudo parted -s "$dev" mklabel msdos mkpart primary "$fs" 1MiB 100% || return 1
+            sudo partprobe "$dev" 2>/dev/null
+            sudo udevadm settle
+            dev=$(lsblk -lnpo NAME,TYPE "$dev" | awk '$2 == "part" { print $1; exit }')
+            [[ -b "$dev" ]] || { echo "✗ New partition not found."; return 1; }
+            # the new partition may still have old filesystem signatures on it
+            sudo wipefs -a "$dev" >/dev/null
+        fi
+
+        if [[ "$fs" == "fat32" ]]; then
+            # FAT32 labels: max 11 chars, uppercase
+            label="${label^^}"
+            sudo mkfs.fat -F 32 -n "${label:0:11}" "$dev" || return 1
+        else
+            # -f = quick format (skips zeroing the whole drive)
+            sudo mkfs.ntfs -f -L "$label" "$dev" || return 1
+        fi
+        sync
+        echo "✓ $dev formatted as ${fs^^}."
+        ;;
+
+    *)
+        # "usb mount sda1" or the short form "usb sda1"
+        local name="$1"
+        [[ "$cmd" == "mount" ]] && name="$2"
+        [[ -z "$name" ]] && { echo "Usage: usb mount <device>   (e.g. usb mount sda1)"; return 1; }
+        local dev="/dev/$name"
+        if [[ ! -b "$dev" ]]; then
+            echo "Device not found: $dev"
+            return 1
+        fi
+        # already mounted? just go there
+        local target
+        target=$(findmnt -rno TARGET "$dev" | head -n1)
+        if [[ -n "$target" ]]; then
+            echo "Already mounted at: $target"
+            cd "$target"
+            return
+        fi
+
+        # each stick gets its own folder: sda1 → /mnt/usb-sda1
+        target="$mountpoint-$name"
+        sudo mkdir -p "$target"
+        # FAT/NTFS have no Linux owners: mount them as you, so you can write without sudo
+        local opts=()
+        case "$(lsblk -no FSTYPE "$dev")" in
+        vfat | ntfs | exfat) opts=(-o "uid=$(id -u),gid=$(id -g)") ;;
+        esac
+        sudo mount "${opts[@]}" "$dev" "$target" || { sudo rmdir "$target"; return 1; }
+        echo "Mounted at: $target"
+        cd "$target"
+        ;;
+    esac
 }
 
 # clone a repo from github.com/jasurlive and cd into it
