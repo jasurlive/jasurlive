@@ -169,38 +169,6 @@ cc() {
     echo "✓ Clipboard prepared: ${#uris[@]} item(s)"
 }
 
-# windows version of scannetw
-# scannetw() {
-#     local me subnet ip mac vendor
-#     me=$(route print -4 0.0.0.0 | awk '$1=="0.0.0.0" && $2=="0.0.0.0" {print $4; exit}')
-#     if [[ -z "$me" ]]; then
-#         echo "Could not detect subnet."
-#         return 1
-#     fi
-#     subnet=${me%.*}
-#     echo "Scanning $subnet.0/24..."
-#     for i in {1..254}; do
-#         ping -n 1 -w 1000 "$subnet.$i" >/dev/null 2>&1 &
-#     done
-#     wait
-#     printf '\033[2J\033[H'
-#     printf "%-16s %-18s %s\n" "IP" "MAC" "VENDOR"
-#     printf '%s\n' "------------------------------------------------------------"
-#     arp -a -N "$me" |
-#     awk -v s="$subnet." '
-#         index($1, s) == 1 &&
-#         $2 ~ /^([0-9a-f]{2}-){5}[0-9a-f]{2}$/ &&
-#         $2 !~ /^(ff-|01-00-5e)/ {
-#             gsub("-", ":", $2)
-#             print $1, $2
-#         }
-#     ' |
-#     while read -r ip mac; do
-#         vendor=$(curl -fsS --max-time 3 "https://api.macvendors.com/$mac" 2>/dev/null)
-#         printf "%-16s %-18s %s\n" "$ip" "$mac" "${vendor:-Unknown}"
-#     done
-# }
-
 # linux version of scannetw
 scannetw() {
     local subnet ip mac vendor
