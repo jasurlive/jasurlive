@@ -22,11 +22,6 @@ unzip -l backup.zip
 
 sudo pacman -Sc     # removes uninstalled packages and old versions, keeps the installed ones
 sudo pacman -Scc    # removes everything in the cache
-
-scp ~/Videos/*.mp4 jasur@10.122.206.112:"C:/Users/jasur/Videos/"
-
-scp jasur@10.122.206.112:~/Videos/*.mp4 ~/Videos/
-
 shutdown /r /t 0 #restart windows via ssh
 
 systemctl --user list-unit-files --state=enabled #see startups

@@ -477,16 +477,24 @@ killports() {
     echo "Done."
 }
 
-copytossh() {
-    local h
-    read -rp "user@ip: " h && scp ~/temp/*.mp4 "$h":"C:/Users/jasur/Videos/"
+copyfrom() {
+    local h p d IFS=$'\n'
+    read -rp "user@ip: " h
+    read -erp "local path (file/folder/*.ext): " p
+    read -rp "remote folder: " d
+    p=${p/#\~/$HOME}
+    d=${d//\\//}
+    echo "→ Sending $p to $h:$d"
+    scp -r $p "$h":"$d" && echo "✓ Done" || echo "✗ Failed"
 }
 
-tossh() {
+copyhere() {
     local h p
     read -rp "user@ip: " h
-    read -rp "remote path (file/folder/pattern): " p
-    scp -r "$h":"${p//\\//}" .
+    read -rp "remote path (file/folder/*.ext): " p
+    p=${p//\\//}
+    echo "→ Pulling $h:$p to $PWD"
+    scp -r "$h":"$p" . && echo "✓ Done" || echo "✗ Failed"
 }
 
 # ─── Aliases ──────────────────────────────────────────────────────────
