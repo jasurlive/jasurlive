@@ -482,6 +482,13 @@ copytossh() {
     read -rp "user@ip: " h && scp ~/temp/*.mp4 "$h":"C:/Users/jasur/Videos/"
 }
 
+tossh() {
+    local h p
+    read -rp "user@ip: " h
+    read -rp "remote path (file/folder/pattern): " p
+    scp -r "$h":"${p//\\//}" .
+}
+
 # ─── Aliases ──────────────────────────────────────────────────────────
 
 alias grep='grep --color=auto'
