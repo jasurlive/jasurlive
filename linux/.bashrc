@@ -385,6 +385,33 @@ gpull() {
     done
 }
 
+# check every repo in the current dir for things to deal with before working
+#   uncommitted/untracked files, commits to pull (↓) or push (↑), stashes
+gstatus() {
+    local d s ahead behind changed untracked stash out
+    (for d in . */; do [[ -d "$d/.git" ]] && git -C "$d" fetch -q &>/dev/null & done; wait)   # parallel fetch
+    for d in . */; do
+        [[ -d "$d/.git" ]] || continue
+        s=$(git -C "$d" status --porcelain=v2 --branch 2>/dev/null)
+        read -r ahead behind < <(sed -n 's/^# branch.ab +\([0-9]*\) -\([0-9]*\)/\1 \2/p' <<<"$s")
+        changed=$(grep -c '^[12u] ' <<<"$s")
+        untracked=$(grep -c '^? ' <<<"$s")
+        stash=$(git -C "$d" stash list 2>/dev/null | wc -l)
+        out=()
+        ((changed))   && out+=("$changed changed")
+        ((untracked)) && out+=("$untracked untracked")
+        ((behind))    && out+=("↓$behind to pull")
+        ((ahead))     && out+=("↑$ahead to push")
+        ((stash))     && out+=("$stash stashed")
+        grep -q '^# branch.upstream' <<<"$s" || out+=("no upstream")
+        if ((${#out[@]})); then
+            s=$(printf '%s, ' "${out[@]}"); echo "${d%/}: ${s%, }"
+        else
+            echo "${d%/}: clean"
+        fi
+    done
+}
+
 # ls with folders as name/ (slash in the same color as the name)
 _ls() {
     if [[ -t 1 ]]; then
