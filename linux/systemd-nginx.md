@@ -1,77 +1,6 @@
 # Server Setup Guide
 
-## 1. Nginx — Host a Frontend Project
-
-### 1. Create configuration
-
-```bash
-sudo nano /etc/nginx/sites-available/YOURNAME
-```
-
-### 2. Add server configuration
-
-```nginx
-server {
-    listen 1111 ssl;
-    server_name 192.168.0.101;
-
-    ssl_certificate /etc/ssl/certs/selfsigned.crt;
-    ssl_certificate_key /etc/ssl/private/selfsigned.key;
-
-    ssl_protocols TLSv1.2 TLSv1.3;
-
-    root /home/jasurlive/code/trainlive-front/dist;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-}
-```
-
-### 3. Enable the site
-
-```bash
-sudo ln -s /etc/nginx/sites-available/YOURNAME /etc/nginx/sites-enabled/YOURNAME
-```
-
-### 4. Test configuration
-
-```bash
-sudo nginx -t
-```
-
-Expected output:
-- `syntax is ok`
-- `test is successful`
-
-### 5. Reload Nginx
-
-```bash
-sudo systemctl reload nginx
-```
-
-### 6. Test website
-
-Open: `https://192.168.0.101:1111`
-
-### Nginx commands
-
-| Task | Command |
-|---|---|
-| Available sites | `ls -la /etc/nginx/sites-available/` |
-| Enabled sites | `ls -la /etc/nginx/sites-enabled/` |
-| Loaded configuration | `sudo nginx -T` |
-| Service status | `sudo systemctl status nginx` |
-| Listening ports | `sudo ss -ltnp \| grep nginx` |
-| Disable site | `sudo rm /etc/nginx/sites-enabled/YOURNAME` |
-| Apply changes | `sudo nginx -t && sudo systemctl reload nginx` |
-
-To completely remove a site, also delete its configuration from `sites-available`.
-
----
-
-## 2. Systemd — Run Any Application as a Service
+## 1. Systemd — Run Any Application as a Service
 
 Systemd manages background applications and keeps them running automatically.
 
@@ -156,3 +85,76 @@ sudo systemctl daemon-reload
 - `WorkingDirectory` specifies the application's working directory.
 - `Restart=always` automatically restarts the application when it exits.
 - Systemd can manage Python, Node.js, Go, Java, shell scripts, and other applications.
+
+-
+----------------------------------------------------------------------------
+-
+
+## 2. Nginx — Host a Frontend Project
+
+### 1. Create configuration
+
+```bash
+sudo nano /etc/nginx/sites-available/YOURNAME
+```
+
+### 2. Add server configuration
+
+```nginx
+server {
+    listen 1111 ssl;
+    server_name 192.168.0.101;
+
+    ssl_certificate /etc/ssl/certs/selfsigned.crt;
+    ssl_certificate_key /etc/ssl/private/selfsigned.key;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    root /home/jasurlive/code/trainlive-front/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+### 3. Enable the site
+
+```bash
+sudo ln -s /etc/nginx/sites-available/YOURNAME /etc/nginx/sites-enabled/YOURNAME
+```
+
+### 4. Test configuration
+
+```bash
+sudo nginx -t
+```
+
+Expected output:
+- `syntax is ok`
+- `test is successful`
+
+### 5. Reload Nginx
+
+```bash
+sudo systemctl reload nginx
+```
+
+### 6. Test website
+
+Open: `https://192.168.0.101:1111`
+
+### Nginx commands
+
+| Task | Command |
+|---|---|
+| Available sites | `ls -la /etc/nginx/sites-available/` |
+| Enabled sites | `ls -la /etc/nginx/sites-enabled/` |
+| Loaded configuration | `sudo nginx -T` |
+| Service status | `sudo systemctl status nginx` |
+| Listening ports | `sudo ss -ltnp \| grep nginx` |
+| Disable site | `sudo rm /etc/nginx/sites-enabled/YOURNAME` |
+| Apply changes | `sudo nginx -t && sudo systemctl reload nginx` |
+
+To completely remove a site, also delete its configuration from `sites-available`.
