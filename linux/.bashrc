@@ -25,15 +25,16 @@ _histclean() {
 }
 PROMPT_COMMAND='_histclean'
 
-# ex=00: executables keep their extension color (an executable .sh stays Shell green)
-LS_COLORS='di=38;5;187:ln=36:ex=00:fi=0'
+# ex: runnable files are bold Shell green (89e051); ls gives ex priority over the
+# extension color, so a non-executable .sh falls through to the paler color below
+LS_COLORS='di=38;5;187:ln=36:ex=1;38;2;137;224;81:fi=0'
 # code files: GitHub's language colors (github/linguist) as 24-bit color;
 # colors too dark for a dark terminal are lightened (GitHub's original in the comment)
 _lsc() { # $1 = hex color, rest = extensions
     local h=$1 e; shift
     for e; do LS_COLORS+=":*.$e=38;2;$((16#${h:0:2}));$((16#${h:2:2}));$((16#${h:4:2}))"; done
 }
-_lsc 89e051 sh bash zsh                 # Shell
+_lsc 6e8a5c sh bash zsh                 # Shell, not executable (paled 89e051)
 _lsc f1e05a js jsx mjs cjs              # JavaScript
 _lsc 528ecf ts tsx mts cts              # TypeScript        (3178c6)
 _lsc 6191b9 py pyw                      # Python            (3572A5)
