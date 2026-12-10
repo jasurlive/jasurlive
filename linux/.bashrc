@@ -479,24 +479,40 @@ killports() {
     echo "Done."
 }
 
-copyfrom() {
-    local h p d IFS=$'\n'
-    read -rp "user@ip: " h
-    read -erp "local path (file/folder/*.ext): " p
-    read -rp "remote folder: " d
-    p=${p/#\~/$HOME}
-    d=${d//\\//}
-    echo "→ Sending $p to $h:$d"
-    scp -r $p "$h":"$d" && echo "✓ Done" || echo "✗ Failed"
-}
+# sshcopy — push files to / pull files from a remote host over scp.
+# Remembers the last host, so next time just press Enter.
+sshcopy() {
+    local mode h p d last f="$HOME/.cache/sshcopy_host" IFS=$'\n'
+    [[ -r $f ]] && last=$(<"$f")
 
-copyhere() {
-    local h p
-    read -rp "user@ip: " h
-    read -rp "remote path (file/folder/*.ext): " p
-    p=${p//\\//}
-    echo "→ Pulling $h:$p to $PWD"
-    scp -r "$h":"$p" . && echo "✓ Done" || echo "✗ Failed"
+    echo "  1) push  local → remote"
+    echo "  2) pull  remote → local"
+    read -rp "choose [1/2]: " mode
+    [[ $mode == [12] ]] || { echo "✗ Cancelled"; return 1; }
+
+    read -rp "user@ip${last:+ [$last]}: " h
+    h=${h:-$last}
+    [[ -n $h ]] || { echo "✗ No host given"; return 1; }
+    mkdir -p "${f%/*}" && echo "$h" >"$f"
+
+    if [[ $mode == 1 ]]; then
+        read -erp "local path (file/folder/*.ext): " p
+        [[ -n $p ]] || { echo "✗ No path given"; return 1; }
+        read -rp "remote folder [~]: " d
+        p=${p/#\~/$HOME}
+        d=${d//\\//}
+        echo "→ Sending $p to $h:${d:-~}"
+        scp -r $p "$h:$d" && echo "✓ Done" || echo "✗ Failed"
+    else
+        read -rp "remote path (file/folder/*.ext): " p
+        [[ -n $p ]] || { echo "✗ No path given"; return 1; }
+        read -erp "local folder [$PWD]: " d
+        p=${p//\\//}
+        d=${d/#\~/$HOME}
+        d=${d:-.}
+        echo "→ Pulling $h:$p to $d"
+        scp -r "$h:$p" "$d" && echo "✓ Done" || echo "✗ Failed"
+    fi
 }
 
 # ─── Aliases ──────────────────────────────────────────────────────────
