@@ -102,7 +102,7 @@ ff() { find . -iname "*$1*"; }
 # Find text inside files
 ft() { grep -Rni -- "$1" .; }
 
-hx() { helix "${@:-.}"; }
+h() { helix "${@:-.}"; }
 
 fr() { firefox "${@:-.}"; }
 
