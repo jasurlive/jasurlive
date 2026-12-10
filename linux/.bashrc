@@ -391,9 +391,9 @@ gpull() {
 #   uncommitted/untracked files, commits to pull (↓) or push (↑), stashes
 gstatus() {
     local d s ahead behind changed untracked stash out
-    (for d in . */; do [[ -d "$d/.git" ]] && git -C "$d" fetch -q &>/dev/null & done; wait)   # parallel fetch
     for d in . */; do
         [[ -d "$d/.git" ]] || continue
+        git -C "$d" fetch -q &>/dev/null   # one repo at a time, so results print as they come
         s=$(git -C "$d" status --porcelain=v2 --branch 2>/dev/null)
         read -r ahead behind < <(sed -n 's/^# branch.ab +\([0-9]*\) -\([0-9]*\)/\1 \2/p' <<<"$s")
         changed=$(grep -c '^[12u] ' <<<"$s")
