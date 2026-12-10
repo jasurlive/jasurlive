@@ -69,3 +69,7 @@ sudo powertop                                # see what drains battery (Tab to s
 sudo powertop --auto-tune                    # apply all power saving tweaks (resets on reboot)
 brightnessctl set 30%                        # lower screen brightness (pacman -S brightnessctl)
 rfkill block bluetooth                       # turn off bluetooth (unblock to turn on)
+
+# git stop tracking file mode when changed
+
+git config --global core.fileMode false
