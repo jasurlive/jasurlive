@@ -151,8 +151,10 @@ C-l = "extend_line_below"             # select line (repeat = more lines)
 # --- Moving ---
 C-home = ["goto_file_start", "collapse_selection"]
 C-end = ["goto_last_line", "collapse_selection"]
-C-left = ["move_prev_word_start", "collapse_selection"]
-C-right = ["move_next_word_end", "collapse_selection"]
+C-left = "goto_previous_buffer"      # previous tab
+C-right = "goto_next_buffer"         # next tab
+A-left = ["move_prev_word_start", "collapse_selection"]   # jump word
+A-right = ["move_next_word_end", "collapse_selection"]
 C-up = ["normal_mode", "goto_prev_paragraph", "collapse_selection", "insert_mode"]   # jump by block
 C-down = ["normal_mode", "goto_next_paragraph", "collapse_selection", "insert_mode"]
 C-ret = ["normal_mode", "open_below"]   # Ctrl+Enter: new line below
@@ -223,8 +225,10 @@ home = "goto_line_start"
 end = "goto_line_end"
 C-home = "goto_file_start"
 C-end = "goto_last_line"
-C-left = "move_prev_word_start"
-C-right = "move_next_word_end"
+C-left = "goto_previous_buffer"      # previous tab
+C-right = "goto_next_buffer"         # next tab
+A-left = "move_prev_word_start"      # jump word
+A-right = "move_next_word_end"
 C-up = ["goto_prev_paragraph", "collapse_selection"]    # jump to previous block, like nano
 C-down = ["goto_next_paragraph", "collapse_selection"]  # jump to next block
 

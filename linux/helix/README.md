@@ -79,7 +79,7 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 | Ctrl+O         | List open files                                             |
 | Ctrl+Shift+P   | Command palette (every command, e.g. `config-reload`)       |
 | Ctrl+Shift+F   | Search text in the whole project                            |
-| Ctrl+PgUp/PgDn | Previous / next tab                                         |
+| Ctrl+← / →     | Previous / next tab (Ctrl+PgUp/PgDn also work)              |
 | Ctrl+W         | Close tab                                                   |
 
 **The file pickers match exact text.** Ctrl+P, Ctrl+Shift+O and Space f open with `'` already typed, so `menu` only shows paths that contain `menu`. Helix's default fuzzy matching would also show paths like `m…e…n…u`. Delete the `'` in the prompt to get fuzzy matching back. The Alt+F11 / Alt+F12 bindings in the config make this work, so don't remove them.
@@ -109,7 +109,7 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 | Shift+Home / End      | Select to line start / end                |
 | Ctrl+Shift+← / →      | Select word by word                       |
 | Ctrl+L                | Select line (repeat for more lines)       |
-| Ctrl+← / →            | Jump word                                 |
+| Alt+← / →             | Jump word                                 |
 | Ctrl+↑ / ↓            | Jump block (paragraph)                    |
 | Ctrl+Home / End       | File start / end                          |
 | Mouse                 | Click, drag-select, scroll                |

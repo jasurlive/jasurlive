@@ -37,3 +37,35 @@ cpaste       # Copy them here in the destination directory
 
 grab *       # Queue files for moving
 gpaste       # Move them here in the destination directory
+
+
+what is eating my resources:
+top -o %CPU                          # live, sorted by CPU (P = cpu, M = mem, k = kill)
+ps aux --sort=-%cpu | head -15       # top CPU eaters
+ps aux --sort=-%mem | head -15       # top RAM eaters
+free -h                              # RAM / swap usage
+sudo iotop -o                        # who is hammering the disk (pacman -S iotop)
+sudo nethogs                         # who is using the network (pacman -S nethogs)
+du -sh ~/* | sort -h                 # what is eating disk space
+df -h                                # disk usage per partition
+
+control what is running:
+systemctl list-units --type=service --state=running        # running system services
+systemctl --user list-units --type=service --state=running # running user services
+systemctl --user list-unit-files --state=enabled           # see startups
+sudo systemctl disable --now <name>  # stop + remove from boot
+systemctl --user disable --now <name>
+kill <pid>       # ask nicely
+kill -9 <pid>    # force kill
+pkill -f <name>  # kill by name
+renice 19 -p <pid>  # make a process lowest priority
+
+battery save:
+cat /sys/class/power_supply/BAT*/capacity    # battery %
+cat /sys/class/power_supply/BAT*/status      # charging / discharging
+powerprofilesctl                             # show current profile
+powerprofilesctl set power-saver             # power-saver | balanced | performance
+sudo powertop                                # see what drains battery (Tab to switch views)
+sudo powertop --auto-tune                    # apply all power saving tweaks (resets on reboot)
+brightnessctl set 30%                        # lower screen brightness (pacman -S brightnessctl)
+rfkill block bluetooth                       # turn off bluetooth (unblock to turn on)
