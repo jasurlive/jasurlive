@@ -36,14 +36,14 @@ normal = "block"                # block cursor = Normal mode, bar = Insert mode
 select = "underline"            # select mode (v in Normal mode)
 
 [editor.file-picker]
-# Show dotfiles, but skip anything ignored by git (.gitignore) and by the
-# global Helix ignore list (~/.config/helix/ignore → node_modules/, venv/, .git/ ...).
+# Show dotfiles (incl. gitignored ones like .env), but skip anything in the
+# global Helix ignore list (~/.config/helix/ignore → node_modules/, .venv/, .git/ ...).
 # Applies to the file picker, file explorer and global search.
 hidden = false                  # show dotfiles (.env, .config ...)
 ignore = true                   # respect .ignore + ~/.config/helix/ignore
-git-ignore = true               # respect .gitignore
-git-global = true               # respect global gitignore (core.excludesFile)
-git-exclude = true              # respect .git/info/exclude
+git-ignore = false              # DON'T follow .gitignore — it hides .env; junk is covered by the ignore file above
+git-global = false              # same for global gitignore (core.excludesFile)
+git-exclude = false             # same for .git/info/exclude
 
 [editor.indent-guides]
 render = true                   # vertical lines showing indent levels
