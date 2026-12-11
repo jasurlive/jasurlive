@@ -6,6 +6,7 @@ The setup works the same on Linux and Windows.
 - **Esc toggles modes:** Insert → Normal → Insert. In Normal mode, `i` also returns to Insert.
 - **Helix always opens in Normal mode** (it has no setting to change that). Press **Esc** or **i** once to start typing.
 - **The cursor shows the mode:** a thin bar in Insert, a block in Normal.
+- **Normal and Select mode are read-only.** You can move, select, search and copy (`y` / Ctrl+C), but every key that changes text is disabled there. Edit in Insert mode.
 
 | File          | What it is                                              |
 | ------------- | ------------------------------------------------------- |
@@ -84,7 +85,7 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 
 **The file pickers match exact text.** Ctrl+P, Ctrl+Shift+O and Space f open with `'` already typed, so `menu` only shows paths that contain `menu`. Helix's default fuzzy matching would also show paths like `m…e…n…u`. Delete the `'` in the prompt to get fuzzy matching back. The Alt+F11 / Alt+F12 bindings in the config make this work, so don't remove them.
 
-### Editing
+### Editing (Insert mode only)
 
 | Key                 | Action                                                  |
 | ------------------- | ------------------------------------------------------- |
@@ -98,8 +99,8 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 | Ctrl+Backspace / Ctrl+Del | Delete word left / right (Insert)                 |
 | Ctrl+Shift+K        | Delete line                                             |
 | Ctrl+/              | Toggle comment                                          |
-| Ctrl+] / Shift+Tab  | Indent / unindent (Tab indents in Normal mode)          |
-| Ctrl+Enter          | New line below (Insert)                                 |
+| Ctrl+] / Shift+Tab  | Indent / unindent                                       |
+| Ctrl+Enter          | New line below                                          |
 
 ### Selecting & moving
 
@@ -118,8 +119,8 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 
 | Key           | Action                                                    |
 | ------------- | --------------------------------------------------------- |
-| Ctrl+G        | Find in file. Enter jumps to the match                    |
-| F3 / Shift+F3 | Next / previous match (`n` / `N` in Normal mode)          |
+| Ctrl+G        | Find in file. Enter jumps to the first match and switches to Normal mode. Then press **Enter** / **Shift+Enter** for next / previous match, and **Esc** to type again |
+| F3 / Shift+F3 | Next / previous match (`n` / `N` also work in Normal mode) |
 | Ctrl+F        | **Format selected code** (needs LSP range formatting)     |
 | Shift+Alt+F   | Format whole file                                         |
 
@@ -135,9 +136,12 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 
 ### Normal mode extras
 
-All of Helix's normal-mode keys work here (`v` select mode, `:` commands, Space menu, …). Changes from the defaults:
+Helix's movement, selection, search and picker keys work here (`v` select mode, `:` commands, Space menu, …). Changes from the defaults:
+- **Read-only:** every key that changes text does nothing (`d c r R p P o O u U . ~ > < = J &`, Backspace, Del, Tab, Ctrl+V, Ctrl+Z, Ctrl+/, Space p/P/R/c/r/a, `m s/r/d`, macros `q`/`Q`, shell `| !` …). Select mode (`v`) is locked the same way.
+- **Copy** with `y` (Helix register) or **Ctrl+C** / **Space y** (system clipboard).
 - **Space f** uses the same exact-match picker as Ctrl+P.
 - **Space e** opens the explorer on the folder you opened `hx` in.
+- Typed commands (`:` or Ctrl+Shift+P) still run as usual, so e.g. `:format` would still edit if you type it on purpose.
 
 ---
 
