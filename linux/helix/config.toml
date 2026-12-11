@@ -75,7 +75,7 @@ mode.select = "SELECT"
 # press Esc or i once to start typing.
 #
 # Selections work in Insert mode:  Shift+arrows / Ctrl+A / Ctrl+L / mouse drag
-#   Ctrl+C copy · Del delete selection · Ctrl+F format selection
+#   Ctrl+C copy · Del delete selection · Ctrl+Shift+F format selection
 # Helix limits (no keymap can check "is something selected?"):
 #   - typing / Backspace / Ctrl+V do NOT replace a selection → press Del first
 #   - Del with nothing selected deletes the character under the cursor
@@ -98,7 +98,7 @@ C-S-o = "@<A-F11>'"                 # Ctrl+Shift+O: find file in whole git proje
 A-F12 = "file_picker_in_current_directory"   # helper for the macros above (don't remove)
 A-F11 = "file_picker"                        # helper for the macros above (don't remove)
 C-S-p = "command_palette"           # Ctrl+Shift+P: all commands (e.g. :q!, :reload)
-C-S-f = "global_search"             # search in whole project
+C-S-g = "global_search"             # Ctrl+Shift+G: search in whole project
 C-e = "file_explorer_in_current_directory"  # file browser of the folder you opened hx in
 C-o = "buffer_picker"               # list open files
 
@@ -118,13 +118,15 @@ C-y = ["normal_mode", "redo", "collapse_selection", "insert_mode"]
 C-S-z = ["normal_mode", "redo", "collapse_selection", "insert_mode"]
 
 # --- Format ---
-C-f = "format_selections"           # format selected code (LSP range formatting)
+C-S-f = "format_selections"         # Ctrl+Shift+F: format selected code (LSP range formatting)
 A-S-f = ":format"                   # Shift+Alt+F: format whole file
 
 # --- Find ---
+C-f = ["normal_mode", "search"]     # Ctrl+F: find (same as Ctrl+G)
 C-g = ["normal_mode", "search"]     # find → lands in Normal: Enter / Shift+Enter = next / prev, Esc = back to typing
 F3 = "search_next"                  # next match
 S-F3 = "search_prev"                # previous match
+C-S-l = "@<esc>%s<ret>"             # Ctrl+Shift+L: select ALL matches of last search → statusline shows "N sels" = match count
 
 # --- Comment / indent ---
 "C-/" = "toggle_comments"
@@ -180,7 +182,7 @@ C-S-o = "@<A-F11>'"                 # Ctrl+Shift+O: find file in whole git proje
 A-F12 = "file_picker_in_current_directory"   # helper for the macros above (don't remove)
 A-F11 = "file_picker"                        # helper for the macros above (don't remove)
 C-S-p = "command_palette"           # Ctrl+Shift+P: all commands
-C-S-f = "global_search"             # search in whole project
+C-S-g = "global_search"             # Ctrl+Shift+G: search in whole project
 C-e = "file_explorer_in_current_directory"  # file browser of the folder you opened hx in
 C-o = "buffer_picker"               # list open files (overrides jump_backward; use C-i/space-j)
 
@@ -194,9 +196,11 @@ C-a = "select_all"
 C-c = "yank_to_clipboard"           # copy selection
 
 # --- Find ---
+C-f = "search"                      # Ctrl+F: find (same as Ctrl+G)
 C-g = "search"                      # find; Enter / n = next, Shift+Enter / N = previous
 ret = "search_next"                  # Enter: next match
 S-ret = "search_prev"               # Shift+Enter: previous match
+C-S-l = "@%s<ret>"                  # Ctrl+Shift+L: select ALL matches → statusline "N sels" = match count (Esc = back to one cursor)
 
 # --- Shift + arrows: select like VS Code ---
 S-left = "extend_char_left"
@@ -226,7 +230,7 @@ F12 = "goto_definition"
 S-F12 = "goto_reference"            # find all usages
 
 # --- Esc: back to Insert mode (Esc toggles Insert <-> Normal) ---
-esc = "insert_mode"
+esc = ["keep_primary_selection", "insert_mode"]   # also drops extra cursors (e.g. after Ctrl+Shift+L)
 
 # --- Space menu: f / e use the folder you opened hx in (not the git root) ---
 space.f = "@<A-F12>'"            # same exact-match picker as Ctrl+P
@@ -274,7 +278,7 @@ C-v = "no_op"
 C-z = "no_op"
 C-y = "no_op"
 C-S-z = "no_op"
-C-f = "no_op"
+C-S-f = "no_op"                     # format selection
 A-S-f = "no_op"
 "C-/" = "no_op"
 C-S-k = "no_op"
@@ -342,7 +346,8 @@ C-v = "no_op"
 C-z = "no_op"
 C-y = "no_op"
 C-S-z = "no_op"
-C-f = "no_op"
+C-f = "search"                      # Ctrl+F: find
+C-S-f = "no_op"                     # format selection
 A-S-f = "no_op"
 "C-/" = "no_op"
 C-S-k = "no_op"

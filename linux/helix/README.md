@@ -79,7 +79,7 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 | Ctrl+E         | File explorer (folder you opened `hx` in)                   |
 | Ctrl+O         | List open files                                             |
 | Ctrl+Shift+P   | Command palette (every command, e.g. `config-reload`)       |
-| Ctrl+Shift+F   | Search text in the whole project                            |
+| Ctrl+Shift+G   | Search text in the whole project                            |
 | Ctrl+← / →     | Previous / next tab (Ctrl+PgUp/PgDn also work)              |
 | Ctrl+W         | Close tab                                                   |
 
@@ -119,9 +119,10 @@ hx --health          # (Linux: helix --health) lists installed language servers 
 
 | Key           | Action                                                    |
 | ------------- | --------------------------------------------------------- |
-| Ctrl+G        | Find in file. Enter jumps to the first match and switches to Normal mode. Then press **Enter** / **Shift+Enter** for next / previous match, and **Esc** to type again |
+| Ctrl+F / Ctrl+G | Find in file. Enter jumps to the first match and switches to Normal mode. Then press **Enter** / **Shift+Enter** for next / previous match, and **Esc** to type again |
 | F3 / Shift+F3 | Next / previous match (`n` / `N` also work in Normal mode) |
-| Ctrl+F        | **Format selected code** (needs LSP range formatting)     |
+| Ctrl+Shift+L  | Select **all** matches of the last search. The status bar then shows the match count (e.g. `12 sels`). Esc goes back to one cursor |
+| Ctrl+Shift+F  | **Format selected code** (needs LSP range formatting)     |
 | Shift+Alt+F   | Format whole file                                         |
 
 ### Code (LSP)
@@ -151,5 +152,5 @@ Helix keys can't check whether something is selected, so they can't change what 
 
 - **Typing, Backspace and Ctrl+V don't replace a selection.** Press **Del** first.
 - **Shift+arrows include the character under the cursor**, so the selection is one character longer than in VS Code.
-- **Ctrl+F** only formats the selection if the language server supports range formatting. Otherwise use **Shift+Alt+F**.
+- **Ctrl+Shift+F** only formats the selection if the language server supports range formatting. Otherwise use **Shift+Alt+F**.
 - **Helix always opens in Normal mode.**
