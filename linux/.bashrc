@@ -515,25 +515,38 @@ sshcopy() {
     fi
 }
 
-icat() {
-  local n=${ICAT_COLS:-6} pw ph cw ch w h row col i=0 f
-  (( $# )) || set -- *.{png,jpg,jpeg,gif,webp}
-  IFS=x read -r pw ph < <(kitten icat --print-window-size)
-  cw=$(( pw / $(tput cols) )); ch=$(( ph / $(tput lines) ))
-  w=$(( $(tput cols) / n )); h=$(( (w - 1) * cw * 9 / 16 / ch ))
+icat() (
+  shopt -s nullglob
+  local n=${ICAT_COLS:-6} C L pw ph w h nl row col i=0 f g files=() args=("${@:-.}")
+  for f in "${args[@]}"; do
+    [[ -d $f ]] && set -- "${f%/}"/* || set -- "$f"
+    for g; do
+      case ${g,,} in *.png|*.jpg|*.jpeg|*.gif|*.webp|*.bmp|*.svg) [[ -f $g ]] && files+=("$g");; esac
+    done
+  done
+  (( ${#files[@]} )) || { echo "icat: no images found in ${args[*]}" >&2; return 1; }
 
-  for f in "$@"; do
-    [[ -f $f ]] || continue
+  C=$(tput cols) L=$(tput lines)
+  IFS=x read -r pw ph < <(kitten icat --print-window-size)
+  w=$(( C / n )); h=$(( (w - 1) * pw * L * 9 / (C * ph * 16) ))
+  printf -v nl '%*s' $((h + 1)) ''; nl=${nl// /$'\n'}
+
+  for f in "${files[@]}"; do
     if (( i % n == 0 )); then
-      printf '\n%.0s' $(seq 0 "$h"); printf '\e[%dA' $((h + 1))
+      printf '%s\e[%dA' "$nl" $((h + 1))
       IFS='[;' read -rsdR -p $'\e[6n' _ row col
     fi
-    kitten icat --place "$((w - 1))x${h}@$((i % n * w))x$((row - 1))" "$f"
+    local at="$((w - 1))x${h}@$((i % n * w))x$((row - 1))"
+    if [[ ${f,,} == *.svg ]]; then
+      rsvg-convert -w 512 "$f" | kitten icat --stdin=yes --place "$at"
+    else
+      kitten icat --place "$at" "$f"
+    fi
     printf '\e[%d;%dH%.*s' $((row + h)) $((i % n * w + 1)) $((w - 1)) "${f##*/}"
-    (( ++i % n == 0 )) && printf '\e[%d;1H' $((row + h + 1))
+    (( ++i ))
   done
   printf '\e[%d;1H' $((row + h + 1))
-}
+)
 
 # ─── Aliases ──────────────────────────────────────────────────────────
 
