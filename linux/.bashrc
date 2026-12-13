@@ -515,6 +515,26 @@ sshcopy() {
     fi
 }
 
+icat() {
+  local n=${ICAT_COLS:-6} pw ph cw ch w h row col i=0 f
+  (( $# )) || set -- *.{png,jpg,jpeg,gif,webp}
+  IFS=x read -r pw ph < <(kitten icat --print-window-size)
+  cw=$(( pw / $(tput cols) )); ch=$(( ph / $(tput lines) ))
+  w=$(( $(tput cols) / n )); h=$(( (w - 1) * cw * 9 / 16 / ch ))
+
+  for f in "$@"; do
+    [[ -f $f ]] || continue
+    if (( i % n == 0 )); then
+      printf '\n%.0s' $(seq 0 "$h"); printf '\e[%dA' $((h + 1))
+      IFS='[;' read -rsdR -p $'\e[6n' _ row col
+    fi
+    kitten icat --place "$((w - 1))x${h}@$((i % n * w))x$((row - 1))" "$f"
+    printf '\e[%d;%dH%.*s' $((row + h)) $((i % n * w + 1)) $((w - 1)) "${f##*/}"
+    (( ++i % n == 0 )) && printf '\e[%d;1H' $((row + h + 1))
+  done
+  printf '\e[%d;1H' $((row + h + 1))
+}
+
 # ─── Aliases ──────────────────────────────────────────────────────────
 
 alias grep='grep --color=auto'
