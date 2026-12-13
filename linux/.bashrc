@@ -516,8 +516,9 @@ sshcopy() {
 }
 
 icat() {
-  local n=${ICAT_COLS:-6} pw ph cw ch w h row col i=0 f
-  (( $# )) || set -- *.{png,jpg,jpeg,gif,webp}
+  local n=${ICAT_COLS:-6} pw ph cw ch w h row col i=0 f img tmp
+  (( $# )) || set -- *.{png,jpg,jpeg,gif,webp,svg}
+  tmp=$(mktemp -d) || return
   IFS=x read -r pw ph < <(kitten icat --print-window-size)
   cw=$(( pw / $(tput cols) )); ch=$(( ph / $(tput lines) ))
   w=$(( $(tput cols) / n )); h=$(( (w - 1) * cw * 9 / 16 / ch ))
@@ -528,11 +529,17 @@ icat() {
       printf '\n%.0s' $(seq 0 $((h + 1))); printf '\e[%dA' $((h + 2))
       IFS='[;' read -rsdR -p $'\e[6n' _ row col
     fi
-    kitten icat --place "$((w - 1))x${h}@$((i % n * w))x$((row - 1))" "$f"
+    img=$f
+    if [[ ${f,,} == *.svg ]]; then
+      img="$tmp/$i.png"
+      rsvg-convert -w $(( (w - 1) * cw )) -a -b white "$f" -o "$img" 2>/dev/null || img=$f
+    fi
+    kitten icat --place "$((w - 1))x${h}@$((i % n * w))x$((row - 1))" "$img"
     printf '\e[%d;%dH%.*s' $((row + h + 1)) $((i % n * w + 1)) $((w - 1)) "${f##*/}"
     (( ++i % n == 0 )) && printf '\e[%d;1H' $((row + h + 2))
   done
   printf '\e[%d;1H' $((row + h + 2))
+  rm -rf "$tmp"
 }
 
 # ─── Aliases ──────────────────────────────────────────────────────────
