@@ -559,6 +559,7 @@ alias shut='sudo shutdown now'
 alias reboot='sudo reboot now'
 alias airon='sudo airmon-ng start wlp1s0'
 alias airoff='sudo airmon-ng stop wlp1s0mon'
+alias autotune='sudo powertop --auto-tune'
 
 # ─── Shortcuts (key bindings) ─────────────────────────────────────────
 
