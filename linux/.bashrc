@@ -204,7 +204,7 @@ scannetw() {
     done
 }
 
-# usb — list, mount, unmount and format USB drives
+# usb — list, mount, unmount, format and flash USB drives
 #
 #   usb                                  list block devices (find your USB, e.g. sda1)
 #   usb mount sda1                       mount /dev/sda1 at /mnt/usb-sda1 and cd into it
@@ -225,6 +225,14 @@ scannetw() {
 # Formatting ERASES everything on the partition. It only works on USB devices
 # and asks you to type "yes" first. Needs: dosfstools (FAT32), ntfsprogs (NTFS)
 #   sudo pacman -S dosfstools ntfsprogs
+#
+#   usb flash sdb                        make a bootable stick: asks for the ISO path,
+#                                        checks it, then writes it to the WHOLE stick
+#                                        (sdb, not sdb1). ERASES everything on it.
+#                                        Confirm with Enter, y or yes
+#
+# Works with Linux ISOs (Arch, Ubuntu, ...). Windows ISOs don't boot when written
+# this way, so they are refused: use Ventoy or WoeUSB for those.
 usb() {
     local mountpoint="/mnt/usb"
     local cmd="$1"
@@ -332,6 +340,84 @@ usb() {
         fi
         sync
         echo "✓ $dev formatted as ${fs^^}."
+        ;;
+
+    flash)
+        local name="${2#/dev/}"
+        [[ -z "$name" ]] && { echo "Usage: usb flash <device>   (e.g. usb flash sdb)"; return 1; }
+        local dev="/dev/$name"
+        [[ -b "$dev" ]] || { echo "Device not found: $dev"; return 1; }
+        if [[ "$(lsblk -ndo TYPE "$dev")" != "disk" ]]; then
+            echo "✗ $dev is not a whole disk. Use the stick itself, e.g. sdb instead of sdb1."
+            return 1
+        fi
+
+        # safety: only allow devices connected over USB (never your internal disk)
+        local tran
+        tran=$(lsblk -ndo TRAN "$dev")
+        if [[ "$tran" != "usb" ]]; then
+            echo "✗ $dev is not a USB device (transport: ${tran:-unknown}). Refusing to flash."
+            return 1
+        fi
+
+        # ask for the ISO until we get a good one (-e: Tab completes the path)
+        local iso
+        while true; do
+            read -rep "ISO file path (empty to cancel): " iso || { echo; echo "Cancelled."; return 1; }
+            # clean up pasted paths: outer spaces, quotes, "\ " escapes, ~
+            iso="${iso#"${iso%%[![:space:]]*}"}"
+            iso="${iso%"${iso##*[![:space:]]}"}"
+            [[ -z "$iso" ]] && { echo "Cancelled."; return 1; }
+            if [[ "$iso" == \'*\' || "$iso" == \"*\" ]]; then iso="${iso:1:-1}"; fi
+            [[ "$iso" == "~/"* ]] && iso="$HOME/${iso:2}"
+            [[ -f "$iso" ]] || iso="${iso//\\/}"
+
+            [[ -f "$iso" && -r "$iso" ]] || { echo "✗ File not found or not readable: $iso"; continue; }
+            iso=$(realpath -- "$iso") # full path, because we may cd away below
+
+            # USB-bootable ISOs have a boot sector ending in 55 aa, Windows ISOs don't
+            if [[ "$(od -An -tx1 -j510 -N2 -- "$iso" | tr -d ' \n')" != "55aa" ]]; then
+                echo "✗ This file can't boot from USB when written directly (Windows ISO?)."
+                echo "  Use Ventoy or WoeUSB for it."
+                continue
+            fi
+            if (($(stat -c %s -- "$iso") > $(lsblk -bndo SIZE "$dev"))); then
+                echo "✗ The ISO is bigger than $dev."
+                continue
+            fi
+            if lsblk -lnpo NAME "$dev" | grep -qxF -- "$(findmnt -nvo SOURCE -T "$iso")"; then
+                echo "✗ The ISO is on $dev itself. Copy it to your disk first."
+                continue
+            fi
+            break
+        done
+        echo "✓ All good: $(basename -- "$iso") ($(du -h --apparent-size -- "$iso" | cut -f1))"
+        echo
+        lsblk -o NAME,TRAN,MODEL,LABEL,SIZE,FSTYPE,MOUNTPOINTS "$dev"
+        echo
+        local ans
+        # Ctrl+D cancels; only a real Enter counts as yes
+        read -rp "ERASE ALL DATA on $dev and flash? [Y/n]: " ans || { echo; echo "Cancelled."; return 1; }
+        case "${ans,,}" in
+        "" | y | yes) ;;
+        *) echo "Cancelled."; return 1 ;;
+        esac
+
+        # unmount all its partitions if mounted anywhere
+        [[ "$PWD" == "$mountpoint"* ]] && cd ~
+        local p mp
+        while read -r p mp; do
+            [[ -n "$mp" ]] && { sudo umount "$p" || return 1; }
+        done < <(lsblk -lnpo NAME,MOUNTPOINT "$dev")
+
+        # conv=fsync: dd only finishes once everything is really on the stick
+        sudo wipefs -a "$dev" >/dev/null || return 1
+        if ! sudo dd if="$iso" of="$dev" bs=4M iflag=fullblock oflag=direct conv=fsync status=progress; then
+            echo "✗ Flashing failed, the stick is not usable. Try again."
+            return 1
+        fi
+        sudo udevadm settle
+        echo "✓ $(basename -- "$iso") flashed to $dev. You can unplug it and boot from it."
         ;;
 
     *)
