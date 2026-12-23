@@ -4,7 +4,7 @@
 DELAY="${STARTUP_DELAY:-1}"
 
 # Background kitty so the script doesn't block until it's closed.
-kitty --start-as=maximized >/dev/null 2>&1 &
+kitty --start-as=fullscreen >/dev/null 2>&1 &
 disown
 
 sleep "$DELAY"
