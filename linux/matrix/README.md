@@ -37,8 +37,9 @@ matrix purple   # or blue, red, gold, white
 ## Battery
 
 Made to be light: it runs at 10 fps, sends only the cells that changed, and stops
-completely while the terminal is not focused (inside tmux this needs
-`set -g focus-events on`). For even less, raise `FRAME_MS` in `matrix.c` and rebuild.
+completely when you can't see it. On Hyprland that means its workspace is not on any
+monitor, or the screen is locked. Elsewhere, and inside tmux, it stops whenever the
+terminal is not focused (tmux needs `set -g focus-events on`). For even less, raise `FRAME_MS` in `matrix.c` and rebuild.
 
 ## Quit
 
