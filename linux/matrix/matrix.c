@@ -9,7 +9,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#define FRAME_MS 33
+#define FRAME_MS 150 // 10 fps: every frame wakes the CPU and the GPU
+#define LEVELS 6     // brightness steps in a tail; fewer = fewer cells to redraw
 #define GAP 2       // draw a stream every GAP columns
 
 #define CMD_MAX 16
@@ -29,13 +30,13 @@ static void on_signal(int s) { if (s == SIGWINCH) resized = 1; else quit = 1; }
 static float rnd(float lo, float hi) { return lo + (hi - lo) * rand() / RAND_MAX; }
 
 static void restore(void) {
-    printf("\033[0m\033[?7h\033[?25h\033[?1049l");
+    printf("\033[0m\033[?1004l\033[?7h\033[?25h\033[?1049l");
     fflush(stdout);
     tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
 }
 
 static void respawn(Drop *d, int rows) {
-    d->speed = rnd(0.15f, 0.6f);
+    d->speed = rnd(0.25f, 1.0f);
     d->len = (int)rnd(rows * 0.3f, rows * 0.9f) + 4;
     d->y = -rnd(0, rows * 0.7f);
 }
@@ -83,13 +84,23 @@ int main(int argc, char **argv) {
     tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw);
     atexit(restore);
     setvbuf(stdout, NULL, _IOFBF, 1 << 18);
-    printf("\033[?1049h\033[?25l\033[?7l"); // alt screen, hide cursor, no wrap
+    printf("\033[?1049h\033[?25l\033[?7l\033[?1004h"); // alt screen, hide cursor, no wrap, focus events
 
     char cmd[CMD_MAX] = "";
     int cmd_len = -1;
-    int rows = 0, cols = 0;
+    int rows = 0, cols = 0, paused = 0, prompt_dirty = 0;
     Drop *drops = NULL;
-    char *grid = NULL;
+    char *grid = NULL;            // the 0/1 in each cell
+    unsigned char *shown = NULL;  // what the terminal shows: 0 blank, else level * 2 + bit
+
+    char color[LEVELS + 2][24]; // 1 = darkest tail, LEVELS + 1 = head
+    for (int i = 1; i <= LEVELS; i++) {
+        float f = (float)i / LEVELS;
+        f *= f;
+        snprintf(color[i], sizeof color[i], "\033[38;2;%d;%d;%dm", (int)(colors[c].r * f),
+                 (int)(colors[c].g * f), (int)(colors[c].b * f));
+    }
+    strcpy(color[LEVELS + 1], "\033[38;2;235;255;245m");
 
     while (!quit) {
         if (resized) {
@@ -100,10 +111,16 @@ int main(int argc, char **argv) {
             cols = ((w.ws_col ? w.ws_col : 80) + GAP - 1) / GAP;
             free(drops);
             free(grid);
+            free(shown);
             drops = malloc(cols * sizeof *drops);
             grid = malloc((size_t)rows * cols);
-            if (!drops || !grid) return 1;
-            for (int x = 0; x < cols; x++) respawn(&drops[x], rows);
+            shown = calloc(rows, cols);
+            if (!drops || !grid || !shown) return 1;
+            for (int x = 0; x < cols; x++) {
+                respawn(&drops[x], rows);
+                if (paused) drops[x].y = rnd(0, rows); // don't freeze on an empty screen
+            }
+            prompt_dirty = 1;
             for (int i = 0; i < rows * cols; i++) grid[i] = '0' + rand() % 2;
             printf("\033[0m\033[2J");
         }
@@ -120,37 +137,51 @@ int main(int argc, char **argv) {
         for (int i = rows * cols / 150; i > 0; i--) // subtle flicker
             grid[rand() % (rows * cols)] = '0' + rand() % 2;
 
+        // Only send cells that changed since the last frame.
         printf("\033[?2026h"); // synchronized update: no tearing where supported
-        for (int y = 0; y < rows; y++) {
-            printf("\033[%d;1H", y + 1);
+        int last = 0;          // color the terminal is currently using
+        for (int y = 0; y < rows - (cmd_len >= 0); y++) { // the prompt covers the last row
             for (int x = 0; x < cols; x++) {
+                int i = y * cols + x, len = drops[x].len, level = 0;
                 int dist = (int)drops[x].y - y;
-                if (drops[x].y < 0 || dist < 0 || dist >= drops[x].len) {
-                    putchar(' ');
-                } else {
-                    float f = 1 - (float)dist / drops[x].len; // 1 at head, 0 at tail
-                    f *= f;
-                    if (dist == 0) printf("\033[38;2;235;255;245m");
-                    else printf("\033[38;2;%d;%d;%dm", (int)(colors[c].r * f),
-                                (int)(colors[c].g * f), (int)(colors[c].b * f));
-                    putchar(grid[y * cols + x]);
-                }
-                if (x < cols - 1) printf("%*s", GAP - 1, "");
+                if (drops[x].y >= 0 && dist >= 0 && dist < len)
+                    level = dist ? 1 + (len - dist) * LEVELS / (len + 1) : LEVELS + 1;
+                int cell = level ? level * 2 + (grid[i] & 1) : 0;
+                if (cell == shown[i]) continue;
+                shown[i] = cell;
+                if (level && level != last) fputs(color[last = level], stdout);
+                printf("\033[%d;%dH%c", y + 1, x * GAP + 1, level ? grid[i] : ' ');
             }
         }
-        if (cmd_len >= 0) printf("\033[%d;1H\033[0m:%s\033[7m \033[0m\033[K", rows, cmd);
+        if (cmd_len >= 0 && prompt_dirty)
+            printf("\033[%d;1H\033[0m:%s\033[7m \033[0m\033[K", rows, cmd);
+        prompt_dirty = 0;
         printf("\033[?2026l");
         fflush(stdout);
 
+        // While the terminal is unfocused, sleep until a key, a resize or focus.
         struct pollfd p = {STDIN_FILENO, POLLIN, 0};
-        if (poll(&p, 1, FRAME_MS) > 0) {
+        if (poll(&p, 1, paused ? -1 : FRAME_MS) > 0) {
             char keys[64];
             ssize_t got = read(STDIN_FILENO, keys, sizeof keys);
             if (got <= 0) quit = 1;
-            for (ssize_t i = 0; i < got; i++) on_key(keys[i], cmd, &cmd_len);
+            int was_open = cmd_len >= 0;
+            for (ssize_t i = 0; i < got; i++) {
+                if (got - i >= 3 && keys[i] == 27 && keys[i + 1] == '[' &&
+                    (keys[i + 2] == 'I' || keys[i + 2] == 'O')) { // focus in / out
+                    paused = keys[i + 2] == 'O';
+                    i += 2;
+                } else on_key(keys[i], cmd, &cmd_len);
+            }
+            prompt_dirty = 1;
+            if (was_open && cmd_len < 0) { // prompt closed: repaint the row it covered
+                printf("\033[%d;1H\033[0m\033[K", rows);
+                memset(shown + (rows - 1) * cols, 0, cols);
+            }
         }
     }
     free(drops);
     free(grid);
+    free(shown);
     return 0;
 }

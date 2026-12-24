@@ -34,6 +34,12 @@ matrix          # green
 matrix purple   # or blue, red, gold, white
 ```
 
+## Battery
+
+Made to be light: it runs at 10 fps, sends only the cells that changed, and stops
+completely while the terminal is not focused (inside tmux this needs
+`set -g focus-events on`). For even less, raise `FRAME_MS` in `matrix.c` and rebuild.
+
 ## Quit
 
 | Keys             | Action                                      |
