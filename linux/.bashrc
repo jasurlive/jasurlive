@@ -108,6 +108,9 @@ fr() { firefox "${@:-.}"; }
 
 c() { setsid -f code . >/dev/null 2>&1; }
 
+# claude, with all its usual args: cl, cl -c, cl -r, cl "fix this", cl mcp list
+cl() { claude "$@"; }
+
 wifi() { nmcli -f IN-USE,SSID,SIGNAL,SECURITY device wifi list; }
 
 connect() { nmcli --ask device wifi connect "$*"; }
