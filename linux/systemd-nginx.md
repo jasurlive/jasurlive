@@ -180,3 +180,91 @@ sudo nginx -t && sudo systemctl reload nginx
 
 - Nginx loads every file in `myapps`, keep your backups somewhere else
 - 403 or 500: wrong `root`. It's always the `root`. If it's somehow not, Nginx can't enter your home: `chmod o+x /home/YOURUSER`.
+
+---
+
+## 3. Cage — Kiosk mode
+
+One app, fullscreen, no desktop.
+
+### 1. Install
+
+```bash
+sudo pacman -S cage chromium
+```
+
+### 2. Test
+
+Open a TTY with `Ctrl+Alt+F3`, log in and run:
+
+```bash
+cage -s -- chromium --kiosk --ozone-platform=wayland http://localhost:1111
+```
+
+### 3. Create service
+
+```bash
+sudo nano /etc/systemd/system/kiosk.service
+```
+
+```ini
+[Unit]
+Description=Cage kiosk
+Wants=nginx.service
+After=nginx.service systemd-user-sessions.service systemd-logind.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=jasurlive
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/cage -s -- /usr/bin/chromium --kiosk --ozone-platform=wayland --no-first-run --noerrdialogs --disable-session-crashed-bubble http://localhost:1111
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Replace `User` and the URL.
+
+### 4. Start on boot
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl disable getty@tty1
+sudo systemctl enable nginx kiosk
+sudo reboot
+```
+
+If you have a login screen (sddm, gdm), disable it before rebooting: `sudo systemctl disable display-manager`
+
+### 5. Exit kiosk
+
+Press `Ctrl+Alt+F2`, log in and run:
+
+```bash
+sudo systemctl disable --now kiosk
+sudo systemctl enable --now getty@tty1
+```
+
+Bring the login screen back: `sudo systemctl enable --now sddm`
+
+### Kiosk commands
+
+| Task | Command |
+|---|---|
+| Restart | `sudo systemctl restart kiosk` |
+| Status | `sudo systemctl status kiosk` |
+| Live logs | `sudo journalctl -u kiosk -f` |
+
+### Notes
+
+- Black screen: check the logs
+- Public kiosk: remove `-s` to block TTY switching, but set up SSH first
