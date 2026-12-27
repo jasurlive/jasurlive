@@ -1,8 +1,6 @@
-# Server Setup Guide
+# server setup shit
 
-## 1. Systemd — Run Any Application as a Service
-
-Systemd manages background applications and keeps them running automatically.
+## 1. Systemd — Run any trash as service
 
 ### 1. Create service
 
@@ -10,7 +8,7 @@ Systemd manages background applications and keeps them running automatically.
 sudo nano /etc/systemd/system/myservice.service
 ```
 
-### 2. Add service configuration
+### 2. Add service config
 
 ```ini
 [Unit]
@@ -28,7 +26,16 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-Replace `WorkingDirectory` and `ExecStart` with your application's actual paths and startup command.
+Replace `User`, `WorkingDirectory` and `ExecStart` with your own superhero name
+
+if django with `.venv` and daphne (or gunicorn):
+
+```ini
+WorkingDirectory=/home/jasurlive/code/myapp
+ExecStart=/home/jasurlive/code/myapp/.venv/bin/daphne -b 127.0.0.1 -p 8000 config.asgi:application
+```
+
+`config` is the folder with `asgi.py`. Yes, the full path is required.
 
 ### 3. Reload systemd
 
@@ -63,7 +70,7 @@ sudo systemctl enable --now myservice
 sudo nano /etc/systemd/system/myservice.service
 ```
 
-After editing:
+After editing, tell systemd, cause it is lazy:
 
 ```bash
 sudo systemctl daemon-reload
@@ -78,27 +85,48 @@ sudo rm /etc/systemd/system/myservice.service
 sudo systemctl daemon-reload
 ```
 
-### Notes
+---
 
-- `myservice` is the service name; use your own name.
-- `ExecStart` must contain the actual executable or startup command.
-- `WorkingDirectory` specifies the application's working directory.
-- `Restart=always` automatically restarts the application when it exits.
-- Systemd can manage Python, Node.js, Go, Java, shell scripts, and other applications.
+## 2. Nginx — Host a front end app
 
--
-----------------------------------------------------------------------------
--
+One folder, one file per site: `/etc/nginx/myapps/`. No symlink shit.
 
-## 2. Nginx — Host a Frontend Project
-
-### 1. Create configuration
+### 1. Create folder (once)
 
 ```bash
-sudo nano /etc/nginx/sites-available/YOURNAME
+sudo mkdir -p /etc/nginx/myapps
+sudo nano /etc/nginx/nginx.conf
 ```
 
-### 2. Add server configuration
+Add below `http {`:
+
+```nginx
+include /etc/nginx/myapps/*;
+```
+
+### 2. Create site
+
+```bash
+sudo nano /etc/nginx/myapps/YOURAPPNAME
+```
+
+Localhost, for an audience of one:
+
+```nginx
+server {
+    listen 127.0.0.1:1111;
+    server_name localhost;
+
+    root /home/jasur/zerotohero/front/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+Local network with SSL, so the browser can call your own certificate dangerous:
 
 ```nginx
 server {
@@ -119,42 +147,36 @@ server {
 }
 ```
 
-### 3. Enable the site
+### 3. Start Nginx
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/YOURNAME /etc/nginx/sites-enabled/YOURNAME
+sudo systemctl start nginx
 ```
 
-### 4. Test configuration
+### 4. Apply changes
 
 ```bash
-sudo nginx -t
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Expected output:
-- `syntax is ok`
-- `test is successful`
+### 5. Open
 
-### 5. Reload Nginx
-
-```bash
-sudo systemctl reload nginx
-```
-
-### 6. Test website
-
-Open: `https://192.168.0.101:1111`
+- Localhost: `http://localhost:1111`
+- Local network: `https://192.168.0.101:1111`
 
 ### Nginx commands
 
 | Task | Command |
 |---|---|
-| Available sites | `ls -la /etc/nginx/sites-available/` |
-| Enabled sites | `ls -la /etc/nginx/sites-enabled/` |
+| List sites | `ls /etc/nginx/myapps/` |
+| Remove site | `sudo rm /etc/nginx/myapps/YOURNAME` |
+| Start on boot | `sudo systemctl enable nginx` |
+| Status | `sudo systemctl status nginx` |
 | Loaded configuration | `sudo nginx -T` |
-| Service status | `sudo systemctl status nginx` |
 | Listening ports | `sudo ss -ltnp \| grep nginx` |
-| Disable site | `sudo rm /etc/nginx/sites-enabled/YOURNAME` |
-| Apply changes | `sudo nginx -t && sudo systemctl reload nginx` |
+| Error log | `sudo tail -20 /var/log/nginx/error.log` |
 
-To completely remove a site, also delete its configuration from `sites-available`.
+### Notes
+
+- Nginx loads every file in `myapps`, keep your backups somewhere else
+- 403 or 500: wrong `root`. It's always the `root`. If it's somehow not, Nginx can't enter your home: `chmod o+x /home/YOURUSER`.
