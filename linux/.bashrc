@@ -457,12 +457,32 @@ usb() {
     esac
 }
 
-# clone a repo from github.com/jasurlive and cd into it
+# clone a repo from GitHub and cd into it
+#   gitclone              → pick the owner (you, your orgs, collaborators), then type the repo name
+#   gitclone repo         → pick the owner only
+#   gitclone owner/repo   → no questions
 gitclone() {
-    local repo="$1"
-    [ -z "$repo" ] && read -rp "Repo name: " repo
-    [ -z "$repo" ] && { echo "No repo name given."; return 1; }
-    git clone --depth 1 "https://github.com/jasurlive/${repo}.git" && cd "$repo"
+    local me="jasurlive" repo="$1" owner pick i
+    if [[ "$repo" == */* ]]; then
+        owner="${repo%%/*}" repo="${repo#*/}"
+    else
+        # you first, then your orgs + owners of every repo shared with you
+        local owners=("$me")
+        mapfile -t -O 1 owners < <({
+            gh api --paginate 'user/orgs?per_page=100' --jq '.[].login'
+            gh api --paginate 'user/repos?per_page=100' --jq '.[].owner.login'
+        } 2>/dev/null | grep -vixF -- "$me" | sort -fu)
+        ((${#owners[@]} > 1)) || echo "No other owners found (offline, or not logged in to gh?)"
+
+        for i in "${!owners[@]}"; do echo "$((i + 1))) ${owners[i]}"; done
+        read -rp "Clone from [1]: " pick || { echo; return 1; }
+        pick="${pick:-1}"
+        [[ "$pick" =~ ^[1-9][0-9]?$ ]] && ((pick <= ${#owners[@]})) || { echo "Invalid choice."; return 1; }
+        owner="${owners[pick - 1]}"
+    fi
+    [[ -z "$repo" ]] && read -rp "Repo name: $owner/" repo
+    [[ -z "$repo" ]] && { echo "No repo name given."; return 1; }
+    git clone --depth 1 "https://github.com/${owner}/${repo}.git" && cd "$repo"
 }
 
 gpr() { gh pr create && gh pr merge --merge --delete-branch; }
