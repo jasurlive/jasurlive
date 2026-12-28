@@ -569,9 +569,10 @@ killports() {
 }
 
 # sshcopy — push files to / pull files from a remote host over scp.
-# Remembers the last host, so next time just press Enter.
+# Remembers the last host, and the last paths for push and pull separately,
+# so next time just press Enter. Type "." (local) or "~" (remote) to reset a folder.
 sshcopy() {
-    local mode h p d last f="$HOME/.cache/sshcopy_host" IFS=$'\n'
+    local mode h p d last paths lp ld f="$HOME/.cache/sshcopy_host" IFS=$'\n'
     [[ -r $f ]] && last=$(<"$f")
 
     echo "  1) push  local → remote"
@@ -584,21 +585,34 @@ sshcopy() {
     [[ -n $h ]] || { echo "✗ No host given"; return 1; }
     mkdir -p "${f%/*}" && echo "$h" >"$f"
 
+    # line 1 = last source, line 2 = last destination
+    [[ $mode == 1 ]] && paths="${f%/*}/sshcopy_push" || paths="${f%/*}/sshcopy_pull"
+    [[ -r $paths ]] && { read -r lp; read -r ld; } <"$paths"
+
     if [[ $mode == 1 ]]; then
-        read -erp "local path (file/folder/*.ext): " p
+        read -erp "local path (file/folder/*.ext)${lp:+ [$lp]}: " p
+        p=${p:-$lp}
         [[ -n $p ]] || { echo "✗ No path given"; return 1; }
-        read -rp "remote folder [~]: " d
+        read -rp "remote folder [${ld:-~}]: " d
+        d=${d:-$ld}
         p=${p/#\~/$HOME}
+        [[ $p == /* ]] || p="$PWD/$p"   # absolute, so it works from any folder
         d=${d//\\//}
+        printf '%s\n' "$p" "$d" >"$paths"
         echo "→ Sending $p to $h:${d:-~}"
         scp -r $p "$h:$d" && echo "✓ Done" || echo "✗ Failed"
     else
-        read -rp "remote path (file/folder/*.ext): " p
+        read -rp "remote path (file/folder/*.ext)${lp:+ [$lp]}: " p
+        p=${p:-$lp}
         [[ -n $p ]] || { echo "✗ No path given"; return 1; }
-        read -erp "local folder [$PWD]: " d
+        [[ $ld == . ]] && ld=
+        read -erp "local folder [${ld:-$PWD}]: " d
+        d=${d:-$ld}
         p=${p//\\//}
         d=${d/#\~/$HOME}
         d=${d:-.}
+        [[ $d == /* || $d == . ]] || d="$PWD/$d"
+        printf '%s\n' "$p" "$d" >"$paths"
         echo "→ Pulling $h:$p to $d"
         scp -r "$h:$p" "$d" && echo "✓ Done" || echo "✗ Failed"
     fi
