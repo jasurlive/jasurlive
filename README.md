@@ -4,6 +4,6 @@
 
 ---
 
-<img src="./stats/stats.svg" alt="GitHub stats" align="top" /> <img src="./stats/langs.svg" alt="Top languages" align="top" />
+<img src="./stats/langs.svg" alt="Top languages" align="top" />
 
 </div>
