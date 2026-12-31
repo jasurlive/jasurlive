@@ -13,17 +13,10 @@
 export PATH="$HOME/.local/bin:$PATH"
 
 # clean history: no dupes, no leading-space cmds, drop typo'd commands
-HISTSIZE=10000
-HISTFILESIZE=10000
-HISTCONTROL=ignoreboth:erasedups
+HISTSIZE=100
+HISTFILESIZE=100
+# HISTCONTROL=ignoreboth:erasedups
 HISTIGNORE='ls:l:la:cd:hs:clear:exit:pwd'
-shopt -s histappend cmdhist
-_histclean() {
-    local e=$?
-    case $e in 2|126|127) history -d -1 2>/dev/null ;; esac  # syntax / not found
-    history -a
-}
-PROMPT_COMMAND='_histclean'
 
 # ex: runnable files are bold Shell green (89e051); ls gives ex priority over the
 # extension color, so a non-executable .sh falls through to the paler color below
