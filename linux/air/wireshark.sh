@@ -17,6 +17,7 @@ source "$HERE/lib.sh"
 
 IFACE="${1:-$IFACE}"
 POLL_SECS="${POLL_SECS:-10}"             # how often to check the capture for handshakes
+LISTEN_SECS_SET="${LISTEN_SECS+1}"       # was LISTEN_SECS preset in the environment?
 LISTEN_SECS="${LISTEN_SECS:-0}"          # stop after this many seconds (0 = until Ctrl+C)
 
 LIVE_DIR=""
@@ -40,6 +41,22 @@ need sudo airmon-ng airodump-ng tshark hcxpcapngtool
 [[ -e "/sys/class/net/$IFACE" ]] || die "interface not found: $IFACE"
 
 confirm_authorised
+
+# Ask how long to listen, in minutes. Blank / 0 / inf / infinite = until Ctrl+C.
+# Honour a preset LISTEN_SECS from the environment by skipping the prompt.
+if [[ -z "${LISTEN_SECS_SET:-}" && "$LISTEN_SECS" -eq 0 ]]; then
+    read -rp $'\n  Listen time in minutes (blank / 0 / "inf" = until Ctrl+C): ' mins
+    mins="${mins,,}"; mins="${mins// /}"
+    if [[ -z "$mins" || "$mins" == "0" || "$mins" == "inf" || "$mins" == "infinite" ]]; then
+        LISTEN_SECS=0
+        log "Listening until you press Ctrl+C."
+    elif [[ "$mins" =~ ^[0-9]+$ ]]; then
+        LISTEN_SECS=$(( mins * 60 ))
+        log "Listening for $mins minute(s) (${LISTEN_SECS}s), or until Ctrl+C."
+    else
+        die "not a number of minutes: $mins"
+    fi
+fi
 
 log "Enabling monitor mode on $IFACE..."
 sudo airmon-ng check kill >/dev/null 2>&1 || true

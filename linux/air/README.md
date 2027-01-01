@@ -113,10 +113,12 @@ Then the same convert + crack gates run.
 ```bash
 ./wireshark.sh                        # default adapter (wlp1s0)
 ./wireshark.sh wlan0                  # a different adapter
-LISTEN_SECS=600 ./wireshark.sh        # stop automatically after 10 min
+LISTEN_SECS=600 ./wireshark.sh        # preset: stop after 10 min (skips the prompt)
 ```
 
-Confirm ownership → monitor mode, then it channel-hops and just *listens* — no
+Confirm ownership → it asks how long to listen **in minutes** (blank / `0` /
+`inf` = run until Ctrl+C) → monitor mode, then it channel-hops and just
+*listens* — no
 target to pick, no deauths. Reconnect your devices (toggle Wi-Fi off/on) so they
 hand-shake. Every `POLL_SECS` (default 10) it checks the live capture, and the
 moment a network has a full handshake it writes a separate pair of files:
@@ -170,7 +172,7 @@ that fixes the digits you remember shrinks the space much further.
 | `DEAUTH_IFACE`     | 2nd adapter for the twin's deauth (hotspot.sh)  | *(unset)* |
 | `SCAN_SECS`        | scan duration                                   | `15`    |
 | `POLL_SECS`        | how often wireshark.sh checks for handshakes    | `10`    |
-| `LISTEN_SECS`      | wireshark.sh auto-stop time, 0 = until Ctrl+C   | `0`     |
+| `LISTEN_SECS`      | wireshark.sh auto-stop time; set = skip prompt  | *(prompt)* |
 | `CAP_ROUNDS`       | handshake capture attempts                      | `12`    |
 | `ROUND_SECS`       | listen time per round                           | `8`     |
 | `DEAUTH_COUNT`     | deauth packets per round                        | `5` / `10` |
