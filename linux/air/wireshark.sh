@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+#
+# wireshark.sh — passive "listen for handshakes around me" capture.
+#
+# FOR RECOVERING THE PASSWORDS OF NETWORKS YOU OWN / ARE AUTHORISED TO TEST.
+# See README.md. Unlike air-recover.sh / hotspot.sh this does NOT pick one
+# target or send deauths — it channel-hops, listens, and the moment a full WPA
+# handshake appears for a network it splits that network's frames into its own
+# file:  <ESSID>_handshake.cap  +  <ESSID>_handshake.hc22000 (ready for hashcat).
+#
+# Handy at home with several Wi-Fis: leave it running, reconnect your devices,
+# and each network lands in its own pair of files. Ctrl+C to stop.
+#
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+source "$HERE/lib.sh"
+
+IFACE="${1:-$IFACE}"
+POLL_SECS="${POLL_SECS:-10}"             # how often to check the capture for handshakes
+LISTEN_SECS="${LISTEN_SECS:-0}"          # stop after this many seconds (0 = until Ctrl+C)
+
+LIVE_DIR=""
+STOP=0
+declare -A SAVED=()                      # safe-name -> ESSID, once captured
+declare -a ORDER=()                      # safe-names in capture order
+
+# return non-zero once the optional LISTEN_SECS deadline has passed.
+_listen_tick() {
+    [[ "$LISTEN_SECS" -gt 0 ]] || return 0
+    (( $(date +%s) - START < LISTEN_SECS )) || { log "Reached LISTEN_SECS=$LISTEN_SECS."; return 1; }
+}
+
+wcleanup() { cleanup; [[ -n "$LIVE_DIR" ]] && rm -rf "$LIVE_DIR" 2>/dev/null || true; }
+trap wcleanup EXIT
+# first Ctrl+C just stops listening, so the crack menu still runs afterwards.
+trap 'STOP=1' INT
+trap 'exit 143' TERM
+
+need sudo airmon-ng airodump-ng tshark hcxpcapngtool
+[[ -e "/sys/class/net/$IFACE" ]] || die "interface not found: $IFACE"
+
+confirm_authorised
+
+log "Enabling monitor mode on $IFACE..."
+sudo airmon-ng check kill >/dev/null 2>&1 || true
+MON_IFACE="$(start_monitor "$IFACE")"
+log "Monitor interface: $MON_IFACE"
+
+# Channel-hop and capture everything in range (no --bssid / --channel filter).
+LIVE_DIR="$(mktemp -d)"
+sudo airodump-ng --write "$LIVE_DIR/live" --output-format pcap,csv \
+    "$MON_IFACE" >/dev/null 2>&1 &
+PIDS+=("$!")
+sleep 3
+
+log "Listening for handshakes on all channels. Reconnect your devices to make"
+log "their networks hand-shake. Saving into: $OUT   (Ctrl+C to stop)"
+
+START="$(date +%s)"
+while :; do
+    sleep "$POLL_SECS" || true
+    (( STOP )) && { log "Ctrl+C — stopping capture."; break; }
+
+    csv="$(ls -t "$LIVE_DIR"/live-*.csv 2>/dev/null | head -1 || true)"
+    cap="$(ls -t "$LIVE_DIR"/live-*.cap 2>/dev/null | head -1 || true)"
+    [[ -s "$csv" && -s "$cap" ]] || { _listen_tick || break; continue; }
+
+    # Read BSSID \t ESSID for every named AP airodump has seen so far.
+    while IFS=$'\t' read -r bssid essid; do
+        [[ -n "$bssid" && -n "$essid" && "$essid" != "<hidden>" ]] || continue
+        safe="$(tr -cd '[:alnum:]_.-' <<< "$essid")"; safe="${safe:-net}"
+        [[ -n "${SAVED[$safe]:-}" ]] && continue          # already captured this one
+
+        # Pull just this network's frames out of the live capture.
+        part="$(mktemp --suffix=.cap)"
+        tshark -r "$cap" -Y "wlan.addr==$bssid" -w "$part" >/dev/null 2>&1 || true
+
+        if have_handshake "$part"; then
+            dst_cap="$OUT/${safe}_handshake.cap"
+            dst_hc="$OUT/${safe}_handshake.hc22000"
+            cp -f "$part" "$dst_cap"
+            hcxpcapngtool -o "$dst_hc" "$dst_cap" >/dev/null 2>&1 || true
+            SAVED[$safe]="$essid"; ORDER+=("$safe")
+            log "✔ handshake for '$essid' ($bssid) -> ${safe}_handshake.cap / .hc22000"
+        fi
+        rm -f "$part"
+    done < <(awk -F',' '
+        /Station MAC/ { exit }
+        NF >= 14 && $1 ~ /^ *([0-9A-Fa-f]{2}:){5}/ {
+            for (i=1;i<=14;i++) gsub(/^ +| +$/,"",$i)
+            printf "%s\t%s\n", $1, ($14==""?"<hidden>":$14)
+        }' "$csv")
+
+    _listen_tick || break
+done
+
+# stop the capture and restore normal Ctrl+C for the interactive part below.
+for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && sudo kill "$p" 2>/dev/null || true; done
+PIDS=()
+trap 'exit 130' INT
+
+log "Stopped. Captured ${#SAVED[@]} network(s). Files in: $OUT"
+(( ${#SAVED[@]} )) || { log "No handshakes captured — reconnect a device and retry."; exit 0; }
+
+printf '\n  Captured networks:\n'
+i=1
+for s in "${ORDER[@]}"; do printf '    %d) %s\n' "$i" "${SAVED[$s]}"; ((i++)); done
+
+ask "Try to recover a password now with hashcat?" || { log "Done. Files in: $OUT"; exit 0; }
+
+read -rp $'\n  Network number (or \'a\' for all): ' pick
+if [[ "$pick" == "a" || "$pick" == "A" ]]; then
+    sel=("${ORDER[@]}")
+elif [[ "$pick" =~ ^[0-9]+$ && "$pick" -ge 1 && "$pick" -le "${#ORDER[@]}" ]]; then
+    sel=("${ORDER[$((pick-1))]}")
+else
+    die "invalid selection"
+fi
+
+# reuse lib.sh's crack_gate, which offers numeric / mask / wordlist-path attacks.
+for s in "${sel[@]}"; do
+    ESSID="${SAVED[$s]}"
+    PCAP="$OUT/${s}_handshake.cap"
+    HC22000="$OUT/${s}_handshake.hc22000"
+    [[ -s "$HC22000" ]] || { log "Skipping '$ESSID' — no .hc22000 on disk."; continue; }
+    log "=== $ESSID ==="
+    crack_gate
+done
+
+log "Done. Files in: $OUT"
