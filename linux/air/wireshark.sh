@@ -16,7 +16,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/lib.sh"
 
 IFACE="${1:-$IFACE}"
-POLL_SECS="${POLL_SECS:-10}"             # how often to check the capture for handshakes
+POLL_SECS="${POLL_SECS:-3}"              # how often to check the capture for handshakes
+CHANNEL="${CHANNEL:-}"                    # lock to one channel (no hopping) if set, e.g. CHANNEL=6
 LISTEN_SECS_SET="${LISTEN_SECS+1}"       # was LISTEN_SECS preset in the environment?
 LISTEN_SECS="${LISTEN_SECS:-0}"          # stop after this many seconds (0 = until Ctrl+C)
 
@@ -63,19 +64,31 @@ sudo airmon-ng check kill >/dev/null 2>&1 || true
 MON_IFACE="$(start_monitor "$IFACE")"
 log "Monitor interface: $MON_IFACE"
 
-# Channel-hop and capture everything in range (no --bssid / --channel filter).
+# Capture everything in range (no --bssid filter). airodump runs CONTINUOUSLY
+# in the background for the whole session — it never pauses between our checks.
+# With CHANNEL set it stays on that one channel (catches 100% of its traffic);
+# otherwise it channel-hops across all channels.
 LIVE_DIR="$(mktemp -d)"
+hop_args=()
+if [[ -n "$CHANNEL" ]]; then
+    [[ "$CHANNEL" =~ ^[0-9]+$ ]] || die "CHANNEL must be a number, e.g. CHANNEL=6"
+    hop_args=(--channel "$CHANNEL")
+fi
 sudo airodump-ng --write "$LIVE_DIR/live" --output-format pcap,csv \
-    "$MON_IFACE" >/dev/null 2>&1 &
+    "${hop_args[@]}" "$MON_IFACE" >/dev/null 2>&1 &
 PIDS+=("$!")
 countdown 3 "Warming up capture"
 
-log "Listening for handshakes on all channels. Reconnect your devices to make"
-log "their networks hand-shake. Saving into: $OUT   (Ctrl+C to stop)"
+if [[ -n "$CHANNEL" ]]; then
+    log "Listening continuously on channel $CHANNEL (no hopping). Reconnect your"
+else
+    log "Listening continuously on all channels (hopping). Reconnect your"
+fi
+log "devices to make their networks hand-shake. Saving into: $OUT   (Ctrl+C to stop)"
 
 START="$(date +%s)"
 while :; do
-    countdown "$POLL_SECS" "Listening — next check in"
+    countdown "$POLL_SECS" "Capturing (never pauses) — scanning for handshakes in"
     (( STOP )) && { log "Ctrl+C — stopping capture."; break; }
 
     csv="$(ls -t "$LIVE_DIR"/live-*.csv 2>/dev/null | head -1 || true)"

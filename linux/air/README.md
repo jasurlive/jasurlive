@@ -114,13 +114,16 @@ Then the same convert + crack gates run.
 ./wireshark.sh                        # default adapter (wlp1s0)
 ./wireshark.sh wlan0                  # a different adapter
 LISTEN_SECS=600 ./wireshark.sh        # preset: stop after 10 min (skips the prompt)
+CHANNEL=6 ./wireshark.sh              # lock to channel 6 (no hopping, catches 100% of it)
+POLL_SECS=2 ./wireshark.sh            # check for handshakes every 2s instead of 3
 ```
 
 Confirm ownership → it asks how long to listen **in minutes** (blank / `0` /
-`inf` = run until Ctrl+C) → monitor mode, then it channel-hops and just
-*listens* — no
+`inf` = run until Ctrl+C) → monitor mode, then it listens **continuously**
+(channel-hopping, or locked to `CHANNEL` if set) — no
 target to pick, no deauths. Reconnect your devices (toggle Wi-Fi off/on) so they
-hand-shake. Every `POLL_SECS` (default 10) it checks the live capture, and the
+hand-shake. The capture never pauses; every `POLL_SECS` (default 3) it checks
+the live capture, and the
 moment a network has a full handshake it writes a separate pair of files:
 
 ```
@@ -171,7 +174,8 @@ that fixes the digits you remember shrinks the space much further.
 | `IFACE` / `$1`     | base wireless interface                         | `wlp1s0`|
 | `DEAUTH_IFACE`     | 2nd adapter for the twin's deauth (hotspot.sh)  | *(unset)* |
 | `SCAN_SECS`        | scan duration                                   | `15`    |
-| `POLL_SECS`        | how often wireshark.sh checks for handshakes    | `10`    |
+| `POLL_SECS`        | how often wireshark.sh checks for handshakes    | `3`     |
+| `CHANNEL`          | wireshark.sh: lock to one channel (no hopping)  | *(hop)* |
 | `LISTEN_SECS`      | wireshark.sh auto-stop time; set = skip prompt  | *(prompt)* |
 | `CAP_ROUNDS`       | handshake capture attempts                      | `12`    |
 | `ROUND_SECS`       | listen time per round                           | `8`     |
