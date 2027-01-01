@@ -43,6 +43,42 @@ log()  { printf '\n\033[1;36m[%s]\033[0m %s\n' "$(date +%H:%M:%S)" "$*"; }
 die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 ask()  { local a; read -rp $'\n'"$1"' [y/N] ' a; [[ "$a" =~ ^[Yy]$ ]]; }
 
+# ---- progress UI ------------------------------------------------------------
+# A small animated "..." (like a think-indicator) so a wait never looks frozen,
+# instead of a static cursor block sitting on a blank line.
+_DOTS=('   ' '.  ' '.. ' '...')
+
+# countdown SECS [label] — tick SECS..1 down in real time, in place, with dots.
+# One whole second per decrement (4 dot-frames x 0.25s). Honours a global
+# STOP=1 (set by wireshark.sh on Ctrl+C) to bail out immediately.
+countdown() {
+    local secs="$1" label="${2:-waiting}" t f
+    t="$secs"
+    while [ "$t" -gt 0 ]; do
+        for f in 0 1 2 3; do
+            [ "${STOP:-0}" = 1 ] && { printf '\r\033[K'; return 0; }
+            printf '\r\033[1;36m  %s\033[0m \033[1m%2ds\033[0m%s ' "$label" "$t" "${_DOTS[$f]}"
+            sleep 0.25 || true
+        done
+        t=$((t - 1))
+    done
+    printf '\r\033[K'
+}
+
+# spin PID [label] — animated dots while PID runs, for indeterminate waits
+# (a background scan/convert of unknown duration). Returns PID's exit status.
+spin() {
+    local pid="$1" label="${2:-working}" i=0 rc=0
+    while kill -0 "$pid" 2>/dev/null; do
+        [ "${STOP:-0}" = 1 ] && break
+        printf '\r\033[1;36m  %s\033[0m%s ' "$label" "${_DOTS[$((i % 4))]}"
+        i=$((i + 1)); sleep 0.25 || true
+    done
+    wait "$pid" 2>/dev/null || rc=$?
+    printf '\r\033[K'
+    return "$rc"
+}
+
 # kill our background jobs and restore the radio(s); wired to the caller's traps.
 cleanup() {
     local p
@@ -80,7 +116,10 @@ scan_and_select() {
     log "Scanning for ${SCAN_SECS}s..."
     TMP="$(mktemp)"
     sudo timeout "$SCAN_SECS" airodump-ng \
-        --output-format csv --write "$TMP" "$MON_IFACE" >/dev/null 2>&1 || true
+        --output-format csv --write "$TMP" "$MON_IFACE" >/dev/null 2>&1 &
+    local scan_pid=$!
+    countdown "$SCAN_SECS" "Scanning networks"
+    wait "$scan_pid" 2>/dev/null || true
     local csv="$TMP-01.csv"
     [[ -s "$csv" ]] || die "no scan results (is the adapter working?)"
 
@@ -124,7 +163,10 @@ count_clients() {
     log "Counting devices connected to '$ESSID' ($BSSID, ch $CHANNEL) over ${secs}s..."
     tmp="$(mktemp)"
     sudo timeout "$secs" airodump-ng --bssid "$BSSID" --channel "$CHANNEL" \
-        --output-format csv --write "$tmp" "$MON_IFACE" >/dev/null 2>&1 || true
+        --output-format csv --write "$tmp" "$MON_IFACE" >/dev/null 2>&1 &
+    local cc_pid=$!
+    countdown "$secs" "Counting devices"
+    wait "$cc_pid" 2>/dev/null || true
     csv="$tmp-01.csv"
     CLIENTS=() ; CLIENT_COUNT=0
     if [[ -s "$csv" ]]; then
@@ -163,7 +205,8 @@ have_handshake() {
 # gate 1 — ask before converting PCAP to HC22000. returns non-zero if declined.
 convert_gate() {
     ask "Convert the capture to hashcat .hc22000 format?" || { log "Stopping. Capture kept at: $PCAP"; return 1; }
-    hcxpcapngtool -o "$HC22000" "$PCAP" >/dev/null 2>&1 || true
+    hcxpcapngtool -o "$HC22000" "$PCAP" >/dev/null 2>&1 &
+    spin $! "Converting capture" || true
     [[ -s "$HC22000" ]] || die "conversion produced no usable hash (handshake may be incomplete)"
     log "Wrote: $HC22000"
 }

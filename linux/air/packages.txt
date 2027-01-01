@@ -1,0 +1,25 @@
+# Packages needed by the Wi-Fi recovery scripts (Arch Linux).
+#
+# One-line install (Arch / pacman):
+#
+#   sudo pacman -S --needed aircrack-ng hcxtools hashcat wireshark-cli iw sudo networkmanager
+#
+# command            -> package           used by
+# ------------------    ----------------    ---------------------------------
+# airmon-ng             aircrack-ng         all scripts  (monitor mode)
+# airodump-ng           aircrack-ng         all scripts  (scan / capture)
+# aireplay-ng           aircrack-ng         air-recover.sh, hotspot.sh (deauth)
+# airbase-ng            aircrack-ng         hotspot.sh   (twin AP)
+# hcxpcapngtool         hcxtools            all scripts  (.cap -> .hc22000)
+# hashcat               hashcat             air-recover.sh, hotspot.sh, wireshark.sh (crack)
+# tshark                wireshark-cli       wireshark.sh (split per-network frames)
+# iw                    iw                  lib.sh       (find monitor iface)
+# sudo                  sudo                all scripts
+# systemctl (restart NetworkManager)  networkmanager   lib.sh cleanup
+#
+# Optional, for wordlist attacks (option 3 in the crack menu):
+#   rockyou.txt — e.g. from the `seclists` AUR package, or place one at
+#   ~/rockyou.txt (the scripts auto-detect common locations).
+#
+# On Debian/Ubuntu the package names differ slightly, e.g.:
+#   sudo apt install aircrack-ng hcxtools hashcat tshark iw sudo network-manager

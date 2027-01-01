@@ -51,14 +51,14 @@ LIVE_DIR="$(mktemp -d)"
 sudo airodump-ng --write "$LIVE_DIR/live" --output-format pcap,csv \
     "$MON_IFACE" >/dev/null 2>&1 &
 PIDS+=("$!")
-sleep 3
+countdown 3 "Warming up capture"
 
 log "Listening for handshakes on all channels. Reconnect your devices to make"
 log "their networks hand-shake. Saving into: $OUT   (Ctrl+C to stop)"
 
 START="$(date +%s)"
 while :; do
-    sleep "$POLL_SECS" || true
+    countdown "$POLL_SECS" "Listening — next check in"
     (( STOP )) && { log "Ctrl+C — stopping capture."; break; }
 
     csv="$(ls -t "$LIVE_DIR"/live-*.csv 2>/dev/null | head -1 || true)"
