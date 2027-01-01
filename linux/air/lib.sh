@@ -53,6 +53,8 @@ _DOTS=('   ' '.  ' '.. ' '...')
 # STOP=1 (set by wireshark.sh on Ctrl+C) to bail out immediately.
 countdown() {
     local secs="$1" label="${2:-waiting}" t f
+    # not a terminal (piped/logged)? skip the redraws, just wait quietly.
+    if [ ! -t 1 ]; then log "$label (${secs}s)..."; sleep "$secs" || true; return 0; fi
     t="$secs"
     while [ "$t" -gt 0 ]; do
         for f in 0 1 2 3; do
@@ -69,6 +71,8 @@ countdown() {
 # (a background scan/convert of unknown duration). Returns PID's exit status.
 spin() {
     local pid="$1" label="${2:-working}" i=0 rc=0
+    # not a terminal? just wait for the job, no animation.
+    if [ ! -t 1 ]; then log "$label..."; wait "$pid" 2>/dev/null || rc=$?; return "$rc"; fi
     while kill -0 "$pid" 2>/dev/null; do
         [ "${STOP:-0}" = 1 ] && break
         printf '\r\033[1;36m  %s\033[0m%s ' "$label" "${_DOTS[$((i % 4))]}"
