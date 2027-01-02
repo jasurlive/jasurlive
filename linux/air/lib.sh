@@ -11,6 +11,7 @@ set -Eeuo pipefail
 # ---- tunables (override via environment) ------------------------------------
 IFACE="${IFACE:-wlp1s0}"                 # base wireless interface
 OUT="${OUT:-$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)}"  # output = the calling script's dir
+LIST_NETWORKS="${LIST_NETWORKS:-15}"     # how many networks to list
 SCAN_SECS="${SCAN_SECS:-5}"             # network-scan duration
 CLIENT_SCAN_SECS="${CLIENT_SCAN_SECS:-5}" # client/station enumeration duration
 CAP_ROUNDS="${CAP_ROUNDS:-10}"           # handshake-capture attempts
@@ -174,7 +175,7 @@ scan_and_select() {
                 for (i=1;i<=14;i++) gsub(/^ +| +$/,"",$i)
                 if ($4 ~ /^[0-9]+$/)
                     printf "%d\t%s\t%s\t%s\n", ($9==""?-99:$9), $1, $4, ($14==""?"<hidden>":$14)
-            }' "$csv" | sort -t$'\t' -k1 -rn | head -10)
+            }' "$csv" | sort -t$'\t' -k1 -rn | head -n "$LIST_NETWORKS")
 
         if [[ "${#NETS[@]}" -eq 0 ]]; then
             log "No networks found this time."
