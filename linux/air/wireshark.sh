@@ -6,10 +6,11 @@
 # See README.md. Unlike air-recover.sh / hotspot.sh this does NOT pick one
 # target or send deauths — it channel-hops, listens, and the moment a full WPA
 # handshake appears for a network it splits that network's frames into its own
-# file:  <ESSID>_handshake.cap  +  <ESSID>_handshake.hc22000 (ready for hashcat).
+# file:  <ESSID>_handshake.hc22000 (ready for hashcat; the raw .cap is removed
+# once the conversion succeeds).
 #
 # Handy at home with several Wi-Fis: leave it running, reconnect your devices,
-# and each network lands in its own pair of files. Ctrl+C to stop.
+# and each network lands in its own .hc22000 file. Ctrl+C to stop.
 #
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
@@ -127,6 +128,7 @@ while :; do
             dst_hc="$OUT/${safe}_handshake.hc22000"
             cp -f "$part" "$dst_cap"
             hcxpcapngtool -o "$dst_hc" "$dst_cap" >/dev/null 2>&1 || true
+            [[ -s "$dst_hc" ]] && rm -f "$dst_cap"   # converted ok -> drop the raw .cap
             SAVED[$safe]="$essid"; ORDER+=("$safe")
             log "🦈 caught a handshake: '$essid' -> ${safe}_handshake.hc22000"
         fi
@@ -167,7 +169,6 @@ fi
 # reuse lib.sh's crack_gate, which offers numeric / mask / wordlist-path attacks.
 for s in "${sel[@]}"; do
     ESSID="${SAVED[$s]}"
-    PCAP="$OUT/${s}_handshake.cap"
     HC22000="$OUT/${s}_handshake.hc22000"
     [[ -s "$HC22000" ]] || { log "Skipping '$ESSID' — no .hc22000 on disk."; continue; }
     log "=== $ESSID ==="

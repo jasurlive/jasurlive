@@ -53,7 +53,8 @@ case "${sel,,}" in
         HC22000="${sel%.*}.hc22000"
         log "Converting $(basename "$sel") -> $(basename "$HC22000")..."
         hcxpcapngtool -o "$HC22000" "$sel" >/dev/null 2>&1 || true
-        [[ -s "$HC22000" ]] || die "conversion produced no usable hash (handshake may be incomplete)" ;;
+        [[ -s "$HC22000" ]] || die "conversion produced no usable hash (handshake may be incomplete)"
+        rm -f "$sel" && log "Removed raw capture $(basename "$sel"); keeping $(basename "$HC22000")" ;;
     *)
         die "unsupported file: $sel (want .hc22000, .cap, .pcap or .pcapng)" ;;
 esac

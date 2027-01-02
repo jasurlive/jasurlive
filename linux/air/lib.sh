@@ -268,6 +268,8 @@ convert_gate() {
     spin $! "Converting capture" || true
     [[ -s "$HC22000" ]] || die "conversion produced no usable hash (handshake may be incomplete)"
     log "Wrote: $HC22000"
+    rm -f "$CAP"-*.cap "$PCAP" 2>/dev/null || true   # drop the raw capture, keep only the .hc22000
+    log "Removed raw capture; keeping $HC22000"
 }
 
 # ---- GPU / backend selection ------------------------------------------------
