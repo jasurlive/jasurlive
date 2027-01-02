@@ -28,15 +28,21 @@ sudo airmon-ng check kill >/dev/null 2>&1 || true
 MON_IFACE="$(start_monitor "$IFACE")"
 log "Monitor interface: $MON_IFACE"
 
-scan_and_select
+# Pick a target, then find out how many devices are actually connected before
+# spending any rounds — a deauth only produces a handshake when there's a client
+# to kick off. With zero clients you can run anyway, abort, or jump straight back
+# to the network list and try another one — all without dropping monitor mode.
+while :; do
+    scan_and_select
+    count_clients
+    [[ "$CLIENT_COUNT" -gt 0 ]] && break
 
-# Find out how many devices are actually connected before spending any rounds —
-# a deauth only produces a handshake when there is a client to kick off.
-count_clients
-if [[ "$CLIENT_COUNT" -eq 0 ]]; then
-    ask "No clients seen on '$ESSID'. Run the capture rounds anyway?" \
-        || die "aborted — reconnect a device to '$ESSID', then retry"
-fi
+    case "$(ask_ynr "No clients seen on '$ESSID'. [y] run rounds anyway  [n] abort  [r] pick another network")" in
+        y) break ;;
+        r) log "Back to the network list — try a different Wi-Fi."; continue ;;
+        *) die "aborted — reconnect a device to '$ESSID', then retry" ;;
+    esac
+done
 
 log "Capturing handshake. A short deauth each round nudges a connected device to"
 log "reconnect, which puts the WPA 4-way handshake on the air to be captured."

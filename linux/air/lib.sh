@@ -43,6 +43,9 @@ declare -a PIDS=() ; declare -a CLIENTS=()
 log()  { printf '\n\033[1;36m[%s]\033[0m %s\n' "$(date +%H:%M:%S)" "$*"; }
 die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 ask()  { local a; read -rp $'\n'"$1"' [y/N] ' a; [[ "$a" =~ ^[Yy]$ ]]; }
+# ask_ynr PROMPT — three-way prompt. Echoes 'y', 'n' or 'r' (rescan). Default n.
+ask_ynr() { local a; read -rp $'\n'"$1"' [y/n/r] ' a
+            case "${a,,}" in y*) echo y ;; r*) echo r ;; *) echo n ;; esac; }
 
 # ---- progress UI ------------------------------------------------------------
 # countdown SECS [label] — tick SECS..1 down in real time, in place, so a wait
