@@ -37,9 +37,9 @@ while :; do
     count_clients
     [[ "$CLIENT_COUNT" -gt 0 ]] && break
 
-    case "$(ask_ynr "No clients seen on '$ESSID'. [y] run rounds anyway  [n] abort  [r] pick another network")" in
+    case "$(ask_ynp "No clients seen on '$ESSID'. [Enter/y] run rounds anyway  [n] abort  [p] pick another network")" in
         y) break ;;
-        r) log "Back to the network list — try a different Wi-Fi."; continue ;;
+        p) log "Back to the network list — try a different Wi-Fi."; continue ;;
         *) die "aborted — reconnect a device to '$ESSID', then retry" ;;
     esac
 done

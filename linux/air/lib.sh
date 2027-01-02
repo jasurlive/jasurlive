@@ -12,7 +12,7 @@ set -Eeuo pipefail
 IFACE="${IFACE:-wlp1s0}"                 # base wireless interface
 OUT="${OUT:-$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)}"  # output = the calling script's dir
 SCAN_SECS="${SCAN_SECS:-5}"             # network-scan duration
-CLIENT_SCAN_SECS="${CLIENT_SCAN_SECS:-10}" # client/station enumeration duration
+CLIENT_SCAN_SECS="${CLIENT_SCAN_SECS:-5}" # client/station enumeration duration
 CAP_ROUNDS="${CAP_ROUNDS:-10}"           # handshake-capture attempts
 ROUND_SECS="${ROUND_SECS:-8}"            # seconds per capture round
 REVEAL_SECS="${REVEAL_SECS:-30}"         # max seconds to spend de-cloaking a hidden ESSID
@@ -43,9 +43,10 @@ declare -a PIDS=() ; declare -a CLIENTS=()
 log()  { printf '\n\033[1;36m[%s]\033[0m %s\n' "$(date +%H:%M:%S)" "$*"; }
 die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 ask()  { local a; read -rp $'\n'"$1"' [y/N] ' a; [[ "$a" =~ ^[Yy]$ ]]; }
-# ask_ynr PROMPT — three-way prompt. Echoes 'y', 'n' or 'r' (rescan). Default n.
-ask_ynr() { local a; read -rp $'\n'"$1"' [y/n/r] ' a
-            case "${a,,}" in y*) echo y ;; r*) echo r ;; *) echo n ;; esac; }
+# ask_ynp PROMPT — three-way prompt. Echoes 'y', 'n' or 'p' (pick another).
+# Default y, so pressing Enter takes the [y] path without typing anything.
+ask_ynp() { local a; read -rp $'\n'"$1"' [Y/n/p] ' a
+            case "${a,,}" in n*) echo n ;; p*) echo p ;; *) echo y ;; esac; }
 
 # ---- progress UI ------------------------------------------------------------
 # countdown SECS [label] — tick SECS..1 down in real time, in place, so a wait
