@@ -3,8 +3,8 @@
 <rect x="0.5" y="0.5" width="299" height="147" rx="8" fill="#0d1117" stroke="#30363d"/>
 <text x="20" y="34" fill="#3fb950">jasurlive@framework ❯ <tspan fill="#c9d1d9">cat langs.md</tspan></text>
 <clipPath id="bar"><rect x="20" y="55" width="260" height="10" rx="5"/></clipPath>
-<g clip-path="url(#bar)"><rect x="20" y="55" width="260" height="10" fill="#30363d"/><rect x="20" y="55" width="192" height="10" fill="#89e051"/><rect x="212" y="55" width="59" height="10" fill="#555555"/><rect x="271" y="55" width="7" height="10" fill="#3178c6"/></g>
-<circle cx="25" cy="82" r="5" fill="#89e051"/><text x="40" y="86" fill="#c9d1d9">Shell</text><text x="280" y="86" fill="#8b949e" text-anchor="end">74%</text>
-<circle cx="25" cy="104" r="5" fill="#555555"/><text x="40" y="108" fill="#c9d1d9">C</text><text x="280" y="108" fill="#8b949e" text-anchor="end">23%</text>
-<circle cx="25" cy="126" r="5" fill="#3178c6"/><text x="40" y="130" fill="#c9d1d9">TypeScript</text><text x="280" y="130" fill="#8b949e" text-anchor="end">3%</text>
+<g clip-path="url(#bar)"><rect x="20" y="55" width="260" height="10" fill="#30363d"/><rect x="20" y="55" width="215" height="10" fill="#89e051"/><rect x="235" y="55" width="28" height="10" fill="#555555"/><rect x="263" y="55" width="15" height="10" fill="#3178c6"/></g>
+<circle cx="25" cy="82" r="5" fill="#89e051"/><text x="40" y="86" fill="#c9d1d9">Shell</text><text x="280" y="86" fill="#8b949e" text-anchor="end">83%</text>
+<circle cx="25" cy="104" r="5" fill="#555555"/><text x="40" y="108" fill="#c9d1d9">C</text><text x="280" y="108" fill="#8b949e" text-anchor="end">11%</text>
+<circle cx="25" cy="126" r="5" fill="#3178c6"/><text x="40" y="130" fill="#c9d1d9">TypeScript</text><text x="280" y="130" fill="#8b949e" text-anchor="end">6%</text>
 </svg>
