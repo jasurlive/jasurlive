@@ -33,9 +33,10 @@ _listen_tick() {
     (( $(date +%s) - START < LISTEN_SECS )) || { log "Reached LISTEN_SECS=$LISTEN_SECS."; return 1; }
 }
 
-# surf SECS — one short line, "shark is surfing...", redrawn in place (never a
-# wall of text). A single Ctrl+C (STOP=1) breaks out within a second. Stays
-# quiet when output isn't a terminal.
+# surf SECS — the "shark is surfing..." line, redrawn in place once a second for
+# SECS seconds (never a wall of text). The main loop calls it with SECS=1 so the
+# dots animate continuously. A single Ctrl+C (STOP=1) breaks out within a
+# second. Stays quiet when output isn't a terminal.
 _SURF_I=0
 _SURF_DOTS=('   ' '.  ' '.. ' '...')
 surf() {
@@ -104,14 +105,14 @@ else
     log "Shark in the water (all channels). Reconnect your devices; Ctrl+C to stop. Saving to: $OUT"
 fi
 
-START="$(date +%s)"
-while :; do
-    surf "$POLL_SECS"
-    (( STOP )) && { log "Ctrl+C — shark is leaving the water."; break; }
-
+# scan_once — pull any NEW handshakes out of the live capture. Stays silent:
+# it only ever prints via log() when it actually catches one. "Nothing yet" is
+# not worth a line — the surfing animation already shows we're alive.
+scan_once() {
+    local csv cap bssid essid safe part dst_cap dst_hc
     csv="$(ls -t "$LIVE_DIR"/live-*.csv 2>/dev/null | head -1 || true)"
     cap="$(ls -t "$LIVE_DIR"/live-*.cap 2>/dev/null | head -1 || true)"
-    [[ -s "$csv" && -s "$cap" ]] || { _listen_tick || break; continue; }
+    [[ -s "$csv" && -s "$cap" ]] || return 0
 
     # Read BSSID \t ESSID for every named AP airodump has seen so far.
     while IFS=$'\t' read -r bssid essid; do
@@ -139,8 +140,24 @@ while :; do
             for (i=1;i<=14;i++) gsub(/^ +| +$/,"",$i)
             printf "%s\t%s\n", $1, ($14==""?"<hidden>":$14)
         }' "$csv")
+}
 
+# The shark surfs non-stop (one frame a second, never a pause) while we quietly
+# check the capture every POLL_SECS. Only a real catch — or Ctrl+C / the
+# LISTEN_SECS deadline — ever breaks the animation with a line of its own.
+START="$(date +%s)"
+_next_scan=0
+while :; do
+    (( STOP )) && { printf '\r\033[K'; log "Ctrl+C — shark is leaving the water."; break; }
     _listen_tick || break
+
+    now="$(date +%s)"
+    if (( now >= _next_scan )); then
+        scan_once
+        _next_scan=$(( now + POLL_SECS ))
+    fi
+
+    surf 1
 done
 
 # stop the capture and restore normal Ctrl+C for the interactive part below.
