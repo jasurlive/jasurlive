@@ -11,9 +11,9 @@ set -Eeuo pipefail
 # ---- tunables (override via environment) ------------------------------------
 IFACE="${IFACE:-wlp1s0}"                 # base wireless interface
 OUT="${OUT:-$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)}"  # output = the calling script's dir
-SCAN_SECS="${SCAN_SECS:-15}"             # network-scan duration
+SCAN_SECS="${SCAN_SECS:-5}"             # network-scan duration
 CLIENT_SCAN_SECS="${CLIENT_SCAN_SECS:-10}" # client/station enumeration duration
-CAP_ROUNDS="${CAP_ROUNDS:-12}"           # handshake-capture attempts
+CAP_ROUNDS="${CAP_ROUNDS:-10}"           # handshake-capture attempts
 ROUND_SECS="${ROUND_SECS:-8}"            # seconds per capture round
 REVEAL_SECS="${REVEAL_SECS:-30}"         # max seconds to spend de-cloaking a hidden ESSID
 PWLEN_DEFAULT="${PWLEN_DEFAULT:-8}"      # default numeric password length
