@@ -397,6 +397,8 @@ crack_gate() {
     2) Custom mask       - pin the parts you remember, e.g. 2024?d?d?d?d
                            tokens: ?d digit  ?l lower  ?u upper  ?s symbol  ?a any
     3) Wordlist + rules  - e.g. rockyou.txt, with an optional hashcat rule file
+    4) Phone number mask - runs a phone-number .hcmask file
+                           (default: wordlists/uz-phone.hcmask)
 EOF
     local choice; read -rp "  Choose [1]: " choice; choice="${choice:-1}"
     case "$choice" in
@@ -420,6 +422,10 @@ EOF
             else
                 _run_hashcat -a 0 "$HC22000" "$wl"
             fi ;;
+        4)  local mask_file="${UZ_PHONE_MASK:-$OUT/wordlists/uz-phone.hcmask}"
+            [[ -r "$mask_file" ]] || die "phone mask file not found: $mask_file"
+            log "Phone-number mask sweep: $mask_file (10 million candidates per mask line)."
+            _run_hashcat -a 3 "$HC22000" "$mask_file" ;;
         *)  die "invalid choice" ;;
     esac
 
