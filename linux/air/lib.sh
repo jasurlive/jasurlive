@@ -270,7 +270,116 @@ convert_gate() {
     log "Wrote: $HC22000"
 }
 
-_run_hashcat() { log "Running: hashcat -m 22000 $*"; hashcat -m 22000 "$@" --status || true; }
+# ---- GPU / backend selection ------------------------------------------------
+# List every compute device hashcat can see (GPUs and CPUs), recommend the
+# strongest GPU, and let the user choose one before any cracking. The choice is
+# remembered so every hashcat run this session is pinned to it. Falls back to
+# hashcat's own default when no device is found. Runs once per session.
+declare -a HASHCAT_DEV=()
+HASHCAT_DEV_DONE=0
+pick_gpu() {
+    (( HASHCAT_DEV_DONE )) && return 0
+    HASHCAT_DEV_DONE=1
+
+    # AMD/Intel integrated GPUs talk through Mesa's Rusticl OpenCL driver, which
+    # stays dormant until RUSTICL_ENABLE names a backend. If the Rusticl ICD is
+    # installed (pkg: opencl-mesa) and nothing set it already, switch it on for
+    # radeonsi (AMD) and iris (Intel) so BOTH the probe below and the crack can
+    # see the iGPU. Exported, so every later hashcat run inherits it. No-op when
+    # Rusticl isn't installed.
+    if [[ -z "${RUSTICL_ENABLE:-}" ]] && compgen -G "/etc/OpenCL/vendors/rusticl*.icd" >/dev/null 2>&1; then
+        export RUSTICL_ENABLE="radeonsi,iris"
+        log "Enabled Mesa Rusticl OpenCL (RUSTICL_ENABLE=$RUSTICL_ENABLE) for the integrated GPU."
+    fi
+
+    local info
+    info="$(hashcat -I 2>/dev/null || true)"
+    if [[ -z "$info" ]]; then
+        log "hashcat found no usable backend — it will fall back to CPU."
+        log "Install a GPU runtime for a speed-up: opencl-mesa (AMD/Intel iGPU, via Rusticl),"
+        log "rocm-opencl-runtime (AMD discrete), or opencl-nvidia (NVIDIA)."
+        return 0
+    fi
+
+    # Parse every "Backend Device ID #N" block into: id \t type \t CUs \t mem \t name.
+    # CUDA/HIP devices omit the "Type" line but are always GPUs; OpenCL devices
+    # carry an explicit Type (GPU or CPU). Emitting on every section / platform /
+    # device boundary keeps platform-level "Name:" lines out of a device.
+    local -a devs
+    mapfile -t devs < <(awk '
+        function emit(){ if (id!="") { t=type; if (t=="" && gpudef) t="GPU"; if (t=="") t="?"; printf "%s\t%s\t%s\t%s\t%s\n", id, t, proc, mem, name } id="" }
+        /^CUDA Info/    { emit(); gpudef=1; next }
+        /^HIP Info/     { emit(); gpudef=1; next }
+        /^OpenCL Info/  { emit(); gpudef=0; next }
+        /Platform ID #/ { emit(); next }
+        /Backend Device ID #/ { emit(); id=$NF; sub(/#/,"",id); type=""; name=""; proc=0; mem=0; next }
+        id!="" && /^[[:space:]]*Type[. ]*:/            { type=$NF }
+        id!="" && /^[[:space:]]*Name[. ]*:/            { v=$0; sub(/^[^:]*:[[:space:]]*/,"",v); name=v }
+        id!="" && /^[[:space:]]*Processor\(s\)[. ]*:/  { v=$0; sub(/^[^:]*:[[:space:]]*/,"",v); sub(/[[:space:]].*/,"",v); proc=v }
+        id!="" && /^[[:space:]]*Memory\.Total[. ]*:/   { v=$0; sub(/^[^:]*:[[:space:]]*/,"",v); sub(/[[:space:]].*/,"",v); mem=v }
+        END { emit() }
+    ' <<< "$info")
+
+    if [[ "${#devs[@]}" -eq 0 ]]; then
+        log "No compute devices reported — letting hashcat choose its default."
+        return 0
+    fi
+
+    # Split the parsed lines into parallel arrays and find the recommended device:
+    # the GPU with the most compute units (tie-break: most memory).
+    local -a d_id d_type d_proc d_mem d_name
+    local line rec=-1 rec_proc=-1 rec_mem=-1 i=0
+    for line in "${devs[@]}"; do
+        local did dtype dproc dmem dname
+        IFS=$'\t' read -r did dtype dproc dmem dname <<< "$line"
+        d_id+=("$did"); d_type+=("$dtype"); d_proc+=("$dproc"); d_mem+=("$dmem"); d_name+=("$dname")
+        if [[ "$dtype" == "GPU" ]] && { (( dproc > rec_proc )) || { (( dproc == rec_proc )) && (( dmem > rec_mem )); }; }; then
+            rec="$i"; rec_proc="$dproc"; rec_mem="$dmem"
+        fi
+        i=$((i + 1))
+    done
+
+    # Show the menu.
+    printf '\n  Compute devices hashcat can use:\n'
+    printf '  %-3s %-3s %-5s %-6s %-9s %s\n' "#" "id" "type" "CUs" "mem(MB)" "name"
+    printf '  %s\n' "----------------------------------------------------------------"
+    for ((i = 0; i < ${#d_id[@]}; i++)); do
+        local mark="  "
+        [[ "$i" -eq "$rec" ]] && mark=" *"
+        printf '  %-3s %-3s %-5s %-6s %-9s %s%s\n' \
+            "$((i + 1))" "${d_id[i]}" "${d_type[i]}" "${d_proc[i]}" "${d_mem[i]}" "${d_name[i]}" "$mark"
+    done
+    [[ "$rec" -ge 0 ]] && printf '\n  * = recommended (strongest GPU)\n'
+
+    # Default to the recommended GPU, else the first device. Non-interactive
+    # (piped) sessions just take the default without prompting.
+    local default_n sel
+    if [[ "$rec" -ge 0 ]]; then default_n=$((rec + 1)); else default_n=1; fi
+    if [ -t 0 ]; then
+        read -rp $'\n  Device number to use ['"$default_n"']: ' sel
+    else
+        sel=""
+    fi
+    sel="${sel:-$default_n}"
+    if ! [[ "$sel" =~ ^[0-9]+$ && "$sel" -ge 1 && "$sel" -le "${#d_id[@]}" ]]; then
+        log "Not a valid choice — using the recommended device (#$default_n)."
+        sel="$default_n"
+    fi
+    local idx=$((sel - 1))
+
+    # -d pins the exact device; -D matches its type (1 CPU, 2 GPU) so hashcat
+    # actually enables it; -w 3 = high workload profile.
+    local dtflag=2
+    [[ "${d_type[idx]}" == "CPU" ]] && dtflag=1
+    HASHCAT_DEV=(-d "${d_id[idx]}" -D "$dtflag" -w 3)
+    log "Using device #${d_id[idx]} — ${d_name[idx]} (${d_type[idx]}, ${d_proc[idx]} CU, ${d_mem[idx]} MB)."
+}
+
+_run_hashcat() {
+    pick_gpu
+    log "Running: hashcat -m 22000 ${HASHCAT_DEV[*]} $*"
+    hashcat -m 22000 "${HASHCAT_DEV[@]}" "$@" --status || true
+}
 
 # gate 2 — ask before cracking, then offer an attack strategy.
 crack_gate() {

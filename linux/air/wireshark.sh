@@ -32,6 +32,24 @@ _listen_tick() {
     (( $(date +%s) - START < LISTEN_SECS )) || { log "Reached LISTEN_SECS=$LISTEN_SECS."; return 1; }
 }
 
+# surf SECS — one short line, "shark is surfing...", redrawn in place (never a
+# wall of text). A single Ctrl+C (STOP=1) breaks out within a second. Stays
+# quiet when output isn't a terminal.
+_SURF_I=0
+_SURF_DOTS=('   ' '.  ' '.. ' '...')
+surf() {
+    local secs="$1" i dots
+    if [ ! -t 1 ]; then sleep "$secs" || true; return 0; fi
+    for ((i = 0; i < secs; i++)); do
+        [ "${STOP:-0}" = 1 ] && break
+        dots="${_SURF_DOTS[_SURF_I % ${#_SURF_DOTS[@]}]}"
+        printf '\r\033[K\033[1;36m  🦈 shark is surfing%s\033[0m' "$dots"
+        _SURF_I=$((_SURF_I + 1))
+        sleep 1 || true
+    done
+    printf '\r\033[K'
+}
+
 wcleanup() { cleanup; [[ -n "$LIVE_DIR" ]] && rm -rf "$LIVE_DIR" 2>/dev/null || true; }
 trap wcleanup EXIT
 # first Ctrl+C just stops listening, so the crack menu still runs afterwards.
@@ -80,16 +98,15 @@ PIDS+=("$!")
 countdown 3 "Warming up capture"
 
 if [[ -n "$CHANNEL" ]]; then
-    log "Listening continuously on channel $CHANNEL (no hopping). Reconnect your"
+    log "Shark in the water on channel $CHANNEL. Reconnect your devices; Ctrl+C to stop. Saving to: $OUT"
 else
-    log "Listening continuously on all channels (hopping). Reconnect your"
+    log "Shark in the water (all channels). Reconnect your devices; Ctrl+C to stop. Saving to: $OUT"
 fi
-log "devices to make their networks hand-shake. Saving into: $OUT   (Ctrl+C to stop)"
 
 START="$(date +%s)"
 while :; do
-    countdown "$POLL_SECS" "Capturing (never pauses) — scanning for handshakes in"
-    (( STOP )) && { log "Ctrl+C — stopping capture."; break; }
+    surf "$POLL_SECS"
+    (( STOP )) && { log "Ctrl+C — shark is leaving the water."; break; }
 
     csv="$(ls -t "$LIVE_DIR"/live-*.csv 2>/dev/null | head -1 || true)"
     cap="$(ls -t "$LIVE_DIR"/live-*.cap 2>/dev/null | head -1 || true)"
@@ -111,7 +128,7 @@ while :; do
             cp -f "$part" "$dst_cap"
             hcxpcapngtool -o "$dst_hc" "$dst_cap" >/dev/null 2>&1 || true
             SAVED[$safe]="$essid"; ORDER+=("$safe")
-            log "✔ handshake for '$essid' ($bssid) -> ${safe}_handshake.cap / .hc22000"
+            log "🦈 caught a handshake: '$essid' -> ${safe}_handshake.hc22000"
         fi
         rm -f "$part"
     done < <(awk -F',' '
